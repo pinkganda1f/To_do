@@ -1,0 +1,62 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Task {
+  id               String         @id @default(cuid())
+  title            String
+  notes            String         @default("")
+  completed        Boolean        @default(false)
+  archived         Boolean        @default(false)
+  priority         String         @default("medium")
+  dueDate          String?
+  project          String?
+  tags             String[]       @default([])
+  recurrence       String         @default("none")
+  recurringSpawned Boolean        @default(false)
+  estimatedMinutes Int            @default(25)
+  timeSpentSeconds Int            @default(0)
+  order            Int            @default(0)
+  createdAt        DateTime       @default(now())
+  completedAt      DateTime?
+  updatedAt        DateTime       @updatedAt
+
+  userId           String?        
+  user             User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  subtasks         Subtask[]
+  sessions         FocusSession[]
+}
+
+model Subtask {
+  id        String  @id @default(cuid())
+  title     String
+  completed Boolean @default(false)
+  order     Int     @default(0)
+  taskId    String
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model FocusSession {
+  id              String   @id @default(cuid())
+  mode            String
+  durationSeconds Int
+  note            String   @default("")
+  createdAt       DateTime @default(now())
+  taskId          String
+  task            Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  tasks        Task[]
+}
