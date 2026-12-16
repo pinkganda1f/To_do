@@ -1,17 +1,85 @@
-# FocusTodo
+# FocusToDo
 
-A full-stack task manager and focus timer built with **Next.js 16**, **Prisma 7**, **PostgreSQL (Neon)**, and **Tailwind CSS**.
+A full-stack, guest-first task manager, Pomodoro focus timer, and productivity analytics app built with **Next.js 16**, **TypeScript**, **Tailwind CSS v4**, **Prisma 7**, **PostgreSQL (Neon)**, and **Zustand**.
+
+Use every feature immediately in **Guest Mode** (`localStorage`), or sign in to sync your tasks and focus history to PostgreSQL.
 
 ## Features
 
-- **Smart Quick-Add**: Parse `!high`/`!med`/`!low`, `@project`, `#tag`, `today`, `tomorrow`, `in N days`, and `every day`/`every week` in the browser's local timezone.
-- **Subtasks & Guardrails**: Parent tasks cannot be completed while subtasks remain open; incomplete subtasks can be pushed to the next day or split into standalone tasks.
-- **Dedicated Focus Workspace (`/focus/[id]`)**: SVG circular progress ring, Timer, Pomodoro, Stopwatch, and 5-minute Break modes with drift-free `Date.now()` tracking and auto-saving notes.
-- **Productivity Stats (`/stats`)**: Total focus time, completion rate, streak, 7-day focus chart, and project breakdown.
-- **Authentication**: `bcryptjs` password hashing, HMAC-SHA256 HTTP-only session cookies, and Neon-backed rate limiting.
+- **Guest-First Mode + Cloud Sync**: Start immediately without an account; automatically merges local tasks into PostgreSQL when you sign in or register.
+- **Smart Quick-Add**: Natural-language dates via `chrono-node` (`tomorrow`, `next friday`) plus `!high`/`!med`/`!low`, `@project`, `#tag`, `daily`/`weekly`, and duration (`45m`).
+- **Multiple Views**: **List** (drag-and-drop via `@dnd-kit`), **Plan My Day** (capacity bar vs. available hours), **7-Day Calendar**, **Eisenhower Matrix**, and **Archive / Restore**.
+- **Dedicated Focus Workspace (`/focus/[id]`)**: Drift-free `Date.now()` timer, Pomodoro 25/5 + 15m long break cycles, browser notifications, full-screen mode, "Park a thought" scratchpad, subtasks, and 400ms debounced notes.
+- **Productivity Analytics (`/stats`)**: Focus Streak, 56-Day Focus Heatmap, 7-day bar chart, and Time per Project breakdown.
+- **Power-User Tools**: `Ctrl+K` Command Palette, Bulk Select, 5-second Undo toasts, CSV & Markdown export, `lz-string` compressed Share Links, and PWA offline installability.
+
+## Tech Stack
+
+- **Framework**: Next.js 16 (App Router, Turbopack, React 19)
+- **Language**: TypeScript 5
+- **Styling**: Tailwind CSS v4 + `lucide-react`
+- **Client State**: Zustand (`persist`)
+- **Database & ORM**: PostgreSQL (Neon) + Prisma 7 (`@prisma/adapter-pg`)
+- **Auth**: `bcryptjs` + HMAC-SHA256 HTTP-only cookies + Neon-backed rate limiting
+
+## Prerequisites
+
+- **Node.js** `20+` (tested with Node `22` and `25`)
+- **npm** `10+`
+- A **PostgreSQL** database (e.g., [Neon](https://neon.tech))
 
 ## Local Setup
 
-1. Install dependencies:
+1. **Clone the repository and enter the app directory:**
+   ```bash
+   git clone [https://github.com/pinkganda1f/To_do.git](https://github.com/pinkganda1f/To_do.git)
+   cd To_do/my-todo-app
+   ```
+
+2. **Install dependencies:**
    ```bash
    npm install
+   ```
+
+3. **Configure environment variables:**
+   Create `.env` inside `my-todo-app/`:
+   ```env
+   DATABASE_URL="postgresql://USER:PASSWORD@HOST/DB?sslmode=verify-full"
+   AUTH_SECRET="replace-with-a-32-char-random-secret"
+   ```
+
+4. **Push the Prisma schema and generate the client:**
+   ```bash
+   npx prisma db push && npx prisma generate
+   ```
+
+5. **Start the development server:**
+   ```bash
+   npm run dev
+   ```
+   Open http://localhost:3000.
+
+## Verification & Scripts
+
+```bash
+# Lint
+npm run lint
+
+# Typecheck
+npx tsc --noEmit
+
+# Unit tests
+node --test src/lib/parse.test.ts
+
+# Production build
+npm run build
+
+# Open Prisma Studio (DB GUI)
+npx prisma studio
+```
+
+## Deploying to Vercel
+
+1. Import this repository in Vercel and set **Root Directory** to `my-todo-app`.
+2. Add `DATABASE_URL` and `AUTH_SECRET` in **Project Settings → Environment Variables**.
+3. Deploy (`package.json` includes `"postinstall": "prisma generate"`).
