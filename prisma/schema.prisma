@@ -60,3 +60,11 @@ model User {
   createdAt    DateTime @default(now())
   tasks        Task[]
 }
+
+model AuthAttempt {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}

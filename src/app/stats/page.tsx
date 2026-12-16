@@ -1,15 +1,16 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getStatsData } from "@/actions/tasks";
 import StatsDashboard from "@/components/StatsDashboard";
 
 async function StatsLoader() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) {
+    return <StatsDashboard tasks={[]} sessions={[]} isGuest={true} />;
+  }
 
   const { tasks, sessions } = await getStatsData();
-  return <StatsDashboard tasks={tasks} sessions={sessions} />;
+  return <StatsDashboard tasks={tasks} sessions={sessions} isGuest={false} />;
 }
 
 export default function StatsPage() {

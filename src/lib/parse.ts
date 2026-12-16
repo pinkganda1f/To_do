@@ -1,3 +1,5 @@
+import * as chrono from "chrono-node";
+
 export type ParsedTask = {
   title: string;
   priority: "low" | "medium" | "high";
@@ -14,67 +16,66 @@ export function toLocalISODate(date: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
-export function addDaysISO(baseISO: string, days: number): string {
-  const [y, m, d] = baseISO.split("-").map(Number);
+export function addDaysISO(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
   dt.setDate(dt.getDate() + days);
   return toLocalISODate(dt);
 }
 
-export function parseQuickAdd(raw: string): ParsedTask {
+export function parseQuickAdd(raw: string, referenceDate: Date = new Date()): ParsedTask {
   let text = raw.trim();
+
   let priority: "low" | "medium" | "high" = "medium";
-  let dueDate: string | null = null;
-  let project: string | null = null;
-  let recurrence: "none" | "daily" | "weekly" = "none";
-  const tags: string[] = [];
-
-  const today = toLocalISODate();
-
-  // Priority: !high, !medium, !med, !low
-  text = text.replace(/(?:^|\s)!(high|medium|med|low)(?=\s|$)/gi, (_, p) => {
+  text = text.replace(/(?:^|\s)!(high|med|medium|low)(?=\s|$)/gi, (_, p) => {
     const norm = p.toLowerCase();
     priority = norm === "med" ? "medium" : (norm as "low" | "medium" | "high");
     return " ";
   });
 
-  // Project: @projectName
-  text = text.replace(/(?:^|\s)@([a-zA-Z0-9_-]+)(?=\s|$)/g, (_, proj) => {
-    project = proj;
+  let project: string | null = null;
+  text = text.replace(/(?:^|\s)@([a-zA-Z0-9_-]+)/g, (_, proj) => {
+    if (!project) project = proj.toLowerCase();
     return " ";
   });
 
-  // Tags: #tagName
-  text = text.replace(/(?:^|\s)#([a-zA-Z0-9_-]+)(?=\s|$)/g, (_, tag) => {
-    if (!tags.includes(tag)) tags.push(tag);
+  const tagSet = new Set<string>();
+  text = text.replace(/(?:^|\s)#([a-zA-Z0-9_-]+)/g, (_, tag) => {
+    tagSet.add(tag.toLowerCase());
     return " ";
   });
 
-  // Recurrence: "every day" / "daily" or "every week" / "weekly"
-  text = text.replace(/(?:^|\s)(every\s+day|daily)(?=\s|$)/gi, () => {
+  let recurrence: "none" | "daily" | "weekly" = "none";
+  text = text.replace(/\b(every\s+day|daily)\b/gi, () => {
     recurrence = "daily";
-    dueDate = dueDate ?? today;
     return " ";
   });
-  text = text.replace(/(?:^|\s)(every\s+week|weekly)(?=\s|$)/gi, () => {
+  text = text.replace(/\b(every\s+week|weekly)\b/gi, () => {
     recurrence = "weekly";
-    dueDate = dueDate ?? today;
     return " ";
   });
 
-  // Dates: "today", "tomorrow", "in N days" (strict word boundaries so "tomorrow's" isn't stripped)
-  text = text.replace(/(?:^|\s)today(?=\s|$)/gi, () => {
-    dueDate = today;
-    return " ";
-  });
-  text = text.replace(/(?:^|\s)tomorrow(?=\s|$)/gi, () => {
-    dueDate = addDaysISO(today, 1);
-    return " ";
-  });
-  text = text.replace(/(?:^|\s)in\s+(\d+)\s+days?(?=\s|$)/gi, (_, n) => {
-    dueDate = addDaysISO(today, Number(n));
-    return " ";
-  });
+  let dueDate: string | null = null;
+  const chronoResults = chrono.parse(text, referenceDate, { forwardDate: true });
+
+  for (const res of chronoResults) {
+    const afterMatch = text.slice(res.index + res.text.length);
+    // Keep possessive phrases like "Call tomorrow's client" intact
+    if (/^['’]s\b/i.test(afterMatch)) {
+      continue;
+    }
+
+    dueDate = toLocalISODate(res.start.date());
+    const before = text.slice(0, res.index);
+    const after = text.slice(res.index + res.text.length);
+    text = `${before} ${after}`.trim();
+    break;
+  }
+
+  // If recurring without an explicit date, default to today
+  if (recurrence !== "none" && !dueDate) {
+    dueDate = toLocalISODate(referenceDate);
+  }
 
   const cleanTitle = text.replace(/\s+/g, " ").trim();
 
@@ -83,7 +84,7 @@ export function parseQuickAdd(raw: string): ParsedTask {
     priority,
     dueDate,
     project,
-    tags,
+    tags: Array.from(tagSet),
     recurrence,
   };
 }

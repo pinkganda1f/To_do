@@ -1,15 +1,16 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getTasks } from "@/actions/tasks";
 import TaskBoard from "@/components/TaskBoard";
 
 async function TasksLoader() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) {
+    return <TaskBoard initialTasks={[]} isGuest={true} />;
+  }
 
   const tasks = await getTasks();
-  return <TaskBoard initialTasks={tasks} userName={user.name} />;
+  return <TaskBoard initialTasks={tasks} isGuest={false} userName={user.name} />;
 }
 
 export default function HomePage() {
