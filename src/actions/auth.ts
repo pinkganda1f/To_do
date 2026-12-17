@@ -168,8 +168,8 @@ export async function loginUser(email: string, password: string) {
     return { error: "Invalid email or password." };
   }
 
-  // Successful login resets the failed-attempt window for this user/IP
-  await clearAttempts(keys);
+  // Keep the IP key intact so a valid login cannot reset the IP throttle for brute-force guesses
+  await clearAttempts([keys[1]]);
 
   await setSessionCookie(user.id);
   redirect("/");
