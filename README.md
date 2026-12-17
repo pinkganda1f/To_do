@@ -7,11 +7,12 @@ Use every feature immediately in **Guest Mode** (`localStorage`), or sign in to 
 ## Features
 
 - **Guest-First Mode + Cloud Sync**: Start immediately without an account; automatically merges local tasks into PostgreSQL when you sign in or register.
+- **Dark + Orange Design System**: Locked obsidian dark theme (`#0d0f17` canvas, `#161925` cards, `orange-500` accents) across `/`, `/focus/[id]`, `/stats`, and `/login`.
 - **Smart Quick-Add**: Natural-language dates via `chrono-node` (`tomorrow`, `next friday`) plus `!high`/`!med`/`!low`, `@project`, `#tag`, `daily`/`weekly`, and duration (`45m`).
 - **Multiple Views**: **List** (drag-and-drop via `@dnd-kit`), **Plan My Day** (capacity bar vs. available hours), **7-Day Calendar**, **Eisenhower Matrix**, and **Archive / Restore**.
-- **Dedicated Focus Workspace (`/focus/[id]`)**: Drift-free `Date.now()` timer, Pomodoro 25/5 + 15m long break cycles, browser notifications, full-screen mode, "Park a thought" scratchpad, subtasks, and 400ms debounced notes.
+- **Dedicated Focus Workspace (`/focus/[id]`)**: Drift-free `Date.now()` timer, Pomodoro 25/5 + 15m long break cycles, chime & browser notifications, full-screen mode, "Park a Thought" scratchpad, subtasks, and 400ms debounced notes.
 - **Productivity Analytics (`/stats`)**: Focus Streak, 56-Day Focus Heatmap, 7-day bar chart, and Time per Project breakdown.
-- **Power-User Tools**: `Ctrl+K` Command Palette, Bulk Select, 5-second Undo toasts, CSV & Markdown export, `lz-string` compressed Share Links, and PWA offline installability.
+- **Power-User Tools**: `Ctrl+K` Command Palette, Bulk Select (with incomplete-subtask guard), 5-second Undo toasts, formula-safe CSV & Markdown export, `lz-string` compressed Share Links, and static-asset PWA caching.
 
 ## Tech Stack
 
@@ -19,8 +20,9 @@ Use every feature immediately in **Guest Mode** (`localStorage`), or sign in to 
 - **Language**: TypeScript 5
 - **Styling**: Tailwind CSS v4 + `lucide-react`
 - **Client State**: Zustand (`persist`)
-- **Database & ORM**: PostgreSQL (Neon) + Prisma 7 (`@prisma/adapter-pg`)
-- **Auth**: `bcryptjs` + HMAC-SHA256 HTTP-only cookies + Neon-backed rate limiting
+- **Validation**: Zod runtime schemas across all Server Actions
+- **Database & ORM**: PostgreSQL (Neon) + Prisma 7 (`prisma7.config.ts`, `@prisma/adapter-pg`)
+- **Auth**: `bcryptjs` + HMAC-SHA256 HTTP-only cookies + Neon-backed sliding-window rate limiting
 
 ## Prerequisites
 
@@ -32,7 +34,7 @@ Use every feature immediately in **Guest Mode** (`localStorage`), or sign in to 
 
 1. **Clone the repository and enter the app directory:**
    ```bash
-   git clone [https://github.com/pinkganda1f/To_do.git](https://github.com/pinkganda1f/To_do.git)
+   git clone https://github.com/pinkganda1f/To_do.git
    cd To_do/my-todo-app
    ```
 
@@ -42,10 +44,9 @@ Use every feature immediately in **Guest Mode** (`localStorage`), or sign in to 
    ```
 
 3. **Configure environment variables:**
-   Create `.env` inside `my-todo-app/`:
-   ```env
-   DATABASE_URL="postgresql://USER:PASSWORD@HOST/DB?sslmode=verify-full"
-   AUTH_SECRET="replace-with-a-32-char-random-secret"
+   Copy `.env.example` to `.env` inside `my-todo-app/` and fill in your credentials:
+   ```bash
+   cp .env.example .env
    ```
 
 4. **Push the Prisma schema and generate the client:**
@@ -57,7 +58,7 @@ Use every feature immediately in **Guest Mode** (`localStorage`), or sign in to 
    ```bash
    npm run dev
    ```
-   Open http://localhost:3000.
+   Open [http://localhost:3000](http://localhost:3000).
 
 ## Verification & Scripts
 
