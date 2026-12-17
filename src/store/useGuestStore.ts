@@ -21,6 +21,7 @@ export type GuestSession = {
 
 export type GuestTask = {
   id: string;
+  clientId?: string;
   title: string;
   notes: string;
   completed: boolean;
@@ -288,11 +289,11 @@ export const useGuestStore = create<GuestState>()(
         const idSet = new Set(ids);
         const now = new Date().toISOString();
         set((state) => ({
-          tasks: state.tasks.map((t) =>
-            idSet.has(t.id)
-              ? { ...t, completed: true, completedAt: now, updatedAt: now }
-              : t
-          ),
+          tasks: state.tasks.map((t) => {
+            if (!idSet.has(t.id) || t.completed) return t;
+            if (t.subtasks.some((s) => !s.completed)) return t;
+            return { ...t, completed: true, completedAt: now, updatedAt: now };
+          }),
         }));
       },
 
