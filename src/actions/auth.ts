@@ -12,6 +12,7 @@ const MAX_ATTEMPTS = 10;
 // Pre-computed bcrypt hash used when an email isn't found so response timing matches wrong passwords
 const DUMMY_PASSWORD_HASH =
   "$2b$10$CwTycUXWue0Thq9StjUM0uJ8l4a8J8r6fP6yE0xK8N5j9x2fY3bKe";
+
 const registerSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(80, "Name is too long."),
   email: z.string().trim().toLowerCase().email("Enter a valid email.").max(120),
@@ -39,32 +40,49 @@ async function getClientIp(): Promise<string> {
 }
 
 /**
- * Checks whether any key has hit MAX_ATTEMPTS in the last 15 minutes
- * and opportunistically purges expired rows from AuthAttempt.
+ * Atomically checks and consumes a rate-limit slot for each key inside a single
+ * Postgres transaction using sorted advisory locks to prevent concurrent races.
+ * Returns true if any key has already hit MAX_ATTEMPTS within WINDOW_MS.
  */
-async function checkAndPruneRateLimit(keys: string[]): Promise<boolean> {
+async function consumeRateLimit(keys: string[]): Promise<boolean> {
+  const sortedKeys = [...new Set(keys)].sort();
+  if (sortedKeys.length === 0) return false;
+
   const since = new Date(Date.now() - WINDOW_MS);
 
-  const counts = await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
+    // Acquire transaction-scoped locks in deterministic order to avoid deadlocks
+    for (const key of sortedKeys) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+    }
+
     await tx.authAttempt.deleteMany({
       where: { createdAt: { lt: since } },
     });
-    return Promise.all(
-      keys.map((key) =>
+
+    const counts = await Promise.all(
+      sortedKeys.map((key) =>
         tx.authAttempt.count({
           where: { key, createdAt: { gte: since } },
         })
       )
     );
-  });
 
-  return counts.some((c) => c >= MAX_ATTEMPTS);
+    if (counts.some((c) => c >= MAX_ATTEMPTS)) {
+      return true;
+    }
+
+    await tx.authAttempt.createMany({
+      data: sortedKeys.map((key) => ({ key })),
+    });
+    return false;
+  });
 }
 
-async function recordAttempts(keys: string[]): Promise<void> {
+async function clearAttempts(keys: string[]): Promise<void> {
   if (keys.length === 0) return;
-  await prisma.authAttempt.createMany({
-    data: keys.map((key) => ({ key })),
+  await prisma.authAttempt.deleteMany({
+    where: { key: { in: keys } },
   });
 }
 
@@ -89,19 +107,16 @@ export async function registerUser(
   const ipKey = `reg:ip:${ip}`;
   const emailKey = `reg:email:${cleanEmail}`;
 
-  if (await checkAndPruneRateLimit([ipKey, emailKey])) {
+  // Atomically check & record before checking user existence
+  if (await consumeRateLimit([ipKey, emailKey])) {
     return { error: "Too many attempts. Please wait 15 minutes and try again." };
   }
-
-  // Always record IP attempt on registration to throttle account-creation spam
-  await recordAttempts([ipKey]);
 
   const existing = await prisma.user.findUnique({
     where: { email: cleanEmail },
     select: { id: true },
   });
   if (existing) {
-    await recordAttempts([emailKey]);
     return {
       error: "Unable to create account. Check your details or try signing in.",
     };
@@ -117,6 +132,9 @@ export async function registerUser(
     select: { id: true },
   });
 
+  // Keep ipKey recorded to throttle account-creation spam, clear emailKey on success
+  await clearAttempts([emailKey]);
+
   await setSessionCookie(user.id);
   redirect("/");
 }
@@ -131,7 +149,8 @@ export async function loginUser(email: string, password: string) {
   const ip = await getClientIp();
   const keys = [`login:ip:${ip}`, `login:email:${cleanEmail}`];
 
-  if (await checkAndPruneRateLimit(keys)) {
+  // Atomically check & consume attempt before running bcrypt
+  if (await consumeRateLimit(keys)) {
     return { error: "Too many attempts. Please wait 15 minutes and try again." };
   }
 
@@ -141,15 +160,16 @@ export async function loginUser(email: string, password: string) {
   });
   if (!user) {
     await bcrypt.compare(rawPassword, DUMMY_PASSWORD_HASH);
-    await recordAttempts(keys);
     return { error: "Invalid email or password." };
   }
 
   const valid = await bcrypt.compare(rawPassword, user.passwordHash);
   if (!valid) {
-    await recordAttempts(keys);
     return { error: "Invalid email or password." };
   }
+
+  // Successful login resets the failed-attempt window for this user/IP
+  await clearAttempts(keys);
 
   await setSessionCookie(user.id);
   redirect("/");
