@@ -1,113 +1,165 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CheckSquare } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Eye, EyeOff, Lock, Mail, Timer, User } from "lucide-react";
 import { loginUser, registerUser } from "@/actions/auth";
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  function handleSubmit(e: React.FormEvent) {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setErrorMsg(null);
+    setError(null);
+    const formData = new FormData(e.currentTarget);
+    const name = String(formData.get("name") ?? "");
+    const email = String(formData.get("email") ?? "");
+    const password = String(formData.get("password") ?? "");
 
     startTransition(async () => {
       const res =
-        mode === "register"
-          ? await registerUser(name, email, password)
-          : await loginUser(email, password);
-      if (res?.error) setErrorMsg(res.error);
+        mode === "login"
+          ? await loginUser(email, password)
+          : await registerUser(name, email, password);
+      if (res && "error" in res && res.error) {
+        setError(res.error);
+      }
     });
-  }
+  };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 dark:bg-zinc-950">
-      <div className="w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-8">
-        <div className="mb-6 flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
-            <CheckSquare className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-              {mode === "login" ? "Welcome back" : "Create account"}
-            </h1>
-            <p className="text-xs text-zinc-500">
-              Your private tasks & focus timer
-            </p>
-          </div>
+    <div className="relative min-h-screen bg-[#0d0f17] text-slate-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#161925] p-7 sm:p-8 shadow-2xl">
+        <div className="mb-5 flex items-center justify-between">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Guest Mode
+          </Link>
         </div>
 
-        {errorMsg && (
-          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">
-            {errorMsg}
+        <div className="flex flex-col items-center text-center mb-6">
+          <div className="flex items-center gap-2.5 mb-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500 text-white shadow-lg shadow-orange-500/25">
+              <Timer className="h-5 w-5" />
+            </div>
+            <span className="text-lg font-bold tracking-tight text-white">
+              FocusToDo
+            </span>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-white">
+            {mode === "login" ? "Welcome back" : "Create your account"}
+          </h1>
+          <p className="mt-1 text-xs text-slate-400">
+            Your private tasks & focus timer
+          </p>
+        </div>
+
+        {error && (
+          <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300">
+            {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           {mode === "register" && (
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Your name"
-              className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-            />
+            <div className="relative">
+              <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                name="name"
+                required
+                placeholder="Your name"
+                className="min-h-11 w-full rounded-xl border border-white/10 bg-[#0d0f17]/70 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-orange-500 transition"
+              />
+            </div>
           )}
 
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email address"
-            className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-          />
+          <div className="relative">
+            <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="email"
+              name="email"
+              required
+              placeholder="Email address"
+              className="min-h-11 w-full rounded-xl border border-white/10 bg-[#0d0f17]/70 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-orange-500 transition"
+            />
+          </div>
 
-          <input
-            type="password"
-            required
-            minLength={6}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password (6+ characters)"
-            className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-          />
+          <div className="relative">
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type={showPassword ? "text" : "password"}
+              name="password"
+              required
+              minLength={6}
+              placeholder="Password (6+ characters)"
+              className="min-h-11 w-full rounded-xl border border-white/10 bg-[#0d0f17]/70 pl-10 pr-10 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-orange-500 transition"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </button>
+          </div>
 
           <button
             type="submit"
             disabled={isPending}
-            className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+            className="min-h-11 w-full rounded-xl bg-orange-500 text-sm font-semibold text-white shadow-lg shadow-orange-500/20 hover:bg-orange-400 disabled:opacity-60 transition"
           >
             {isPending
               ? "Please wait..."
               : mode === "login"
-              ? "Sign In"
-              : "Create Account"}
+                ? "Sign In"
+                : "Create Account"}
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-zinc-500">
-          {mode === "login"
-            ? "Don't have an account?"
-            : "Already have an account?"}{" "}
-          <button
-            type="button"
-            onClick={() => {
-              setMode(mode === "login" ? "register" : "login");
-              setErrorMsg(null);
-            }}
-            className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-          >
-            {mode === "login" ? "Sign up" : "Sign in"}
-          </button>
-        </p>
+        <div className="mt-6 text-center text-xs text-slate-400">
+          {mode === "login" ? (
+            <>
+              Don&apos;t have an account?{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("register");
+                  setError(null);
+                }}
+                className="font-semibold text-orange-400 hover:text-orange-300 hover:underline"
+              >
+                Sign up
+              </button>
+            </>
+          ) : (
+            <>
+              Already have an account?{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("login");
+                  setError(null);
+                }}
+                className="font-semibold text-orange-400 hover:text-orange-300 hover:underline"
+              >
+                Sign in
+              </button>
+            </>
+          )}
+        </div>
       </div>
-    </main>
+    </div>
   );
 }

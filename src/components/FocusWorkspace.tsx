@@ -1,26 +1,39 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowRight,
+  BarChart3,
   Bell,
   BellOff,
+  Check,
   CheckCircle2,
   Circle,
-  Clock,
-  Coffee,
+  Flag,
+  Folder,
   Maximize2,
   Minimize2,
   Pause,
   Play,
   Plus,
-  Repeat,
   RotateCcw,
   Sparkles,
-  X,
+  Trash2,
+  ArrowUpRight,
+  Volume2,
+  VolumeX,
+  StickyNote,
 } from "lucide-react";
+import { useGuestStore } from "@/store/useGuestStore";
 import {
   addSubtask,
   deleteSubtask,
@@ -30,105 +43,71 @@ import {
   toggleTask,
   updateTaskNotes,
 } from "@/actions/tasks";
-import { useGuestStore } from "@/store/useGuestStore";
 
-export interface FocusSubtaskItem {
+export interface FocusSubtask {
   id: string;
   title: string;
   completed: boolean;
   order: number;
-  taskId?: string;
 }
 
-export interface FocusSessionItem {
-  id: string;
-  createdAt: Date | string;
-  mode: string;
-  durationSeconds: number;
-  note: string;
-  taskId?: string;
-}
-
-export interface FocusTaskItem {
+export interface FocusTask {
   id: string;
   title: string;
   notes: string;
   completed: boolean;
+  archived?: boolean;
   priority: string;
-  dueDate: string | null;
   project: string | null;
   tags: string[];
-  recurrence: string;
+  dueDate: string | null;
   estimatedMinutes: number;
   timeSpentSeconds: number;
+  recurrence: string;
+  order: number;
   createdAt: Date | string;
-  subtasks: FocusSubtaskItem[];
-  sessions: FocusSessionItem[];
+  subtasks: FocusSubtask[];
 }
 
 interface FocusWorkspaceProps {
-  task: FocusTaskItem | null;
+  task: FocusTask | null;
   taskId: string;
   isGuest: boolean;
 }
 
+type TimerMode = "focus" | "shortBreak" | "longBreak";
+
+const MODE_CONFIG: Record<
+  TimerMode,
+  { label: string; minutes: number; accent: string; ring: string }
+> = {
+  focus: {
+    label: "Focus",
+    minutes: 25,
+    accent: "text-orange-400",
+    ring: "#f97316",
+  },
+  shortBreak: {
+    label: "Short Break",
+    minutes: 5,
+    accent: "text-emerald-400",
+    ring: "#10b981",
+  },
+  longBreak: {
+    label: "Long Break",
+    minutes: 15,
+    accent: "text-amber-400",
+    ring: "#f59e0b",
+  },
+};
+
 const emptySubscribe = () => () => {};
 
 function formatClock(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  const mins = Math.floor(safe / 60);
-  const secs = safe % 60;
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-}
-
-function getLocalDateString(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function playCompletionChime() {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const notes = [523.25, 659.25, 783.99];
-    notes.forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      const start = ctx.currentTime + idx * 0.14;
-      gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(0.16, start + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.36);
-    });
-  } catch {
-    // Ignore audio errors in restricted browsers
-  }
-}
-
-function sendBrowserNotification(title: string, body: string) {
-  try {
-    if (
-      typeof window !== "undefined" &&
-      "Notification" in window &&
-      Notification.permission === "granted"
-    ) {
-      new Notification(title, { body });
-    }
-  } catch {
-    // Ignore notification errors
-  }
 }
 
 export default function FocusWorkspace({
@@ -136,843 +115,863 @@ export default function FocusWorkspace({
   taskId,
   isGuest,
 }: FocusWorkspaceProps) {
+  const router = useRouter();
   const isClient = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
-
   const guestTasks = useGuestStore((s) => s.tasks);
-  const guestToggleTask = useGuestStore((s) => s.toggleTask);
-  const guestAddSubtask = useGuestStore((s) => s.addSubtask);
-  const guestToggleSubtask = useGuestStore((s) => s.toggleSubtask);
-  const guestDeleteSubtask = useGuestStore((s) => s.deleteSubtask);
-  const guestPromoteSubtask = useGuestStore((s) => s.promoteSubtask);
-  const guestUpdateTaskNotes = useGuestStore((s) => s.updateTaskNotes);
-  const guestSaveFocusSession = useGuestStore((s) => s.saveFocusSession);
 
-  const activeTask: FocusTaskItem | null = isGuest
-    ? (guestTasks.find((t) => t.id === taskId) ?? null)
-    : serverTask;
+  const task: FocusTask | null = useMemo(() => {
+    if (isGuest) {
+      if (!isClient) return null;
+      const found = guestTasks.find((t) => t.id === taskId);
+      return found ? (found as unknown as FocusTask) : null;
+    }
+    return serverTask;
+  }, [isGuest, isClient, guestTasks, taskId, serverTask]);
 
-  const [mode, setMode] = useState<"focus" | "break">("focus");
-  const [pomodoroCycle, setPomodoroCycle] = useState(false);
-  const [pomodoroRound, setPomodoroRound] = useState(1);
-  const [durationMinutes, setDurationMinutes] = useState(25);
-  const [customMinutesInput, setCustomMinutesInput] = useState("25");
-  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
-  const [liveElapsed, setLiveElapsed] = useState(0);
+  const [mode, setMode] = useState<TimerMode>("focus");
+  const [secondsLeft, setSecondsLeft] = useState<number>(
+    MODE_CONFIG.focus.minutes * 60
+  );
   const [isRunning, setIsRunning] = useState(false);
-  const [notificationsOn, setNotificationsOn] = useState(false);
+  const [pomodoroCount, setPomodoroCount] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [sessionNote, setSessionNote] = useState("");
-  const [parkThought, setParkThought] = useState("");
-  const [notesDraft, setNotesDraft] = useState<string | null>(null);
-  const [notesStatus, setNotesStatus] = useState<"idle" | "saving" | "saved">(
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(() => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      return false;
+    }
+    return Notification.permission === "granted";
+  });
+
+  const [notesDraft, setNotesDraft] = useState<string>(serverTask?.notes ?? "");
+  const [notesInitializedFor, setNotesInitializedFor] = useState<string | null>(
+    serverTask?.id ?? null
+  );
+  const [noteStatus, setNoteStatus] = useState<"idle" | "saving" | "saved">(
     "idle"
   );
-  const [newSubtaskTitle, setNewSubtaskTitle] = useState("");
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const endTimestampRef = useRef<number | null>(null);
-  const lastFocusMinutesRef = useRef<number>(25);
-  const notesDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [newSubtask, setNewSubtask] = useState("");
+  const [thoughtInput, setThoughtInput] = useState("");
+  const [parkedThoughts, setParkedThoughts] = useState<
+    { id: string; text: string }[]
+  >([]);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
-  const displayNotes = notesDraft ?? activeTask?.notes ?? "";
+  const endTimeMsRef = useRef<number | null>(null);
+  const sessionTotalSecondsRef = useRef<number>(
+    MODE_CONFIG.focus.minutes * 60
+  );
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    if (!isRunning) {
-      endTimestampRef.current = null;
-      return;
+  if (task && notesInitializedFor !== task.id) {
+    setNotesInitializedFor(task.id);
+    setNotesDraft(task.notes ?? "");
+  }
+
+  const playChime = useCallback(() => {
+    if (!soundEnabled || typeof window === "undefined") return;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.12, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.65);
+    } catch {
+      // Ignore audio autoplay blocks
     }
+  }, [soundEnabled]);
 
-    const totalSec = durationMinutes * 60;
-    if (!endTimestampRef.current) {
-      endTimestampRef.current = Date.now() + secondsLeft * 1000;
-    }
-
-    const interval = setInterval(() => {
-      if (!endTimestampRef.current) return;
-      const remaining = Math.max(
-        0,
-        Math.ceil((endTimestampRef.current - Date.now()) / 1000)
-      );
-      const elapsed = Math.max(0, totalSec - remaining);
-
-      if (remaining <= 0) {
-        clearInterval(interval);
-        endTimestampRef.current = null;
-        setIsRunning(false);
-        setLiveElapsed(0);
-        playCompletionChime();
-
-        if (activeTask) {
-          if (isGuest) {
-            guestSaveFocusSession(
-              activeTask.id,
-              mode,
-              totalSec,
-              sessionNote.trim()
-            );
-          } else {
-            void saveFocusSession(
-              activeTask.id,
-              mode,
-              totalSec,
-              sessionNote.trim()
-            );
-          }
-        }
-
-        if (pomodoroCycle) {
-          if (mode === "focus") {
-            const isLongBreak = pomodoroRound % 4 === 0;
-            const breakMins = isLongBreak ? 15 : 5;
-            setMode("break");
-            setDurationMinutes(breakMins);
-            setCustomMinutesInput(String(breakMins));
-            setSecondsLeft(breakMins * 60);
-            const msg = isLongBreak
-              ? `Round ${pomodoroRound} done! Starting 15m long break.`
-              : `Round ${pomodoroRound} done! Ready for a 5m short break.`;
-            setStatusMessage(msg);
-            if (notificationsOn) {
-              sendBrowserNotification("FocusTodo — Focus Complete", msg);
-            }
-          } else {
-            const nextRound = (pomodoroRound % 4) + 1;
-            setPomodoroRound(nextRound);
-            setMode("focus");
-            setDurationMinutes(25);
-            setCustomMinutesInput("25");
-            setSecondsLeft(25 * 60);
-            const msg = `Break finished! Ready for Pomodoro Round ${nextRound}/4.`;
-            setStatusMessage(msg);
-            if (notificationsOn) {
-              sendBrowserNotification("FocusTodo — Break Over", msg);
-            }
-          }
-        } else {
-          setSecondsLeft(totalSec);
-          const msg =
-            mode === "focus"
-              ? `Completed ${durationMinutes}m focus session!`
-              : `Break finished (${durationMinutes}m). Ready to focus!`;
-          setStatusMessage(msg);
-          if (notificationsOn) {
-            sendBrowserNotification("FocusTodo — Timer Done", msg);
-          }
-        }
-      } else {
-        setSecondsLeft(remaining);
-        setLiveElapsed(mode === "focus" ? elapsed : 0);
+  const sendBrowserNotification = useCallback(
+    (title: string, body: string) => {
+      if (
+        !notificationsEnabled ||
+        typeof window === "undefined" ||
+        !("Notification" in window)
+      ) {
+        return;
       }
-    }, 500);
-
-    return () => clearInterval(interval);
-  }, [
-    isRunning,
-    durationMinutes,
-    secondsLeft,
-    mode,
-    pomodoroCycle,
-    pomodoroRound,
-    notificationsOn,
-    sessionNote,
-    activeTask,
-    isGuest,
-    guestSaveFocusSession,
-  ]);
-
-  useEffect(() => {
-    const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
-    document.addEventListener("fullscreenchange", onFsChange);
-    return () => {
-      document.removeEventListener("fullscreenchange", onFsChange);
-      if (notesDebounceRef.current) clearTimeout(notesDebounceRef.current);
-    };
-  }, []);
-
-  if (isGuest && !isClient) {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-10">
-        <div className="h-48 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />
-      </div>
-    );
-  }
-
-  if (!activeTask) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-          Task not found
-        </h1>
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          This task may have been deleted or belongs to another browser session.
-        </p>
-        <Link
-          href="/"
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to tasks
-        </Link>
-      </div>
-    );
-  }
-
-  const totalSeconds = durationMinutes * 60;
-  const ringProgress =
-    totalSeconds > 0
-      ? Math.min(1, Math.max(0, 1 - secondsLeft / totalSeconds))
-      : 0;
-  const ringRadius = 78;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset = ringCircumference * (1 - ringProgress);
-
-  const estimatedMinutes = Math.max(1, activeTask.estimatedMinutes || 25);
-  const investedSeconds = activeTask.timeSpentSeconds + liveElapsed;
-  const investedPct = Math.min(
-    100,
-    Math.round((investedSeconds / (estimatedMinutes * 60)) * 100)
+      if (Notification.permission === "granted") {
+        new Notification(title, { body });
+      }
+    },
+    [notificationsEnabled]
   );
 
-  const openSubtasksCount = activeTask.subtasks.filter(
-    (s) => !s.completed
-  ).length;
+  const persistSession = useCallback(
+    async (sessionMode: TimerMode, elapsedSeconds: number) => {
+      if (!task || elapsedSeconds <= 0) return;
 
-  const applyDuration = (mins: number, nextMode: "focus" | "break") => {
-    const safeMins = Math.min(240, Math.max(1, Math.round(mins)));
-    setIsRunning(false);
-    endTimestampRef.current = null;
-    setLiveElapsed(0);
-    setMode(nextMode);
-    if (nextMode === "focus") {
-      lastFocusMinutesRef.current = safeMins;
-    }
-    setDurationMinutes(safeMins);
-    setCustomMinutesInput(String(safeMins));
-    setSecondsLeft(safeMins * 60);
-    setStatusMessage(null);
-  };
-
-  const handleTogglePomodoroCycle = () => {
-    const next = !pomodoroCycle;
-    setPomodoroCycle(next);
-    if (next) {
-      setPomodoroRound(1);
-      applyDuration(25, "focus");
-      setStatusMessage("Pomodoro Cycle enabled: 25m focus / 5m break (15m after round 4).");
-    }
-  };
-
-  const handleToggleNotifications = async () => {
-    if (typeof window === "undefined" || !("Notification" in window)) {
-      setStatusMessage("Browser notifications are not supported here.");
-      return;
-    }
-    if (notificationsOn) {
-      setNotificationsOn(false);
-      return;
-    }
-    if (Notification.permission === "granted") {
-      setNotificationsOn(true);
-      return;
-    }
-    const perm = await Notification.requestPermission();
-    if (perm === "granted") {
-      setNotificationsOn(true);
-      setStatusMessage("Timer notifications enabled.");
-    } else {
-      setStatusMessage("Notification permission was denied.");
-    }
-  };
-
-  const handleToggleFullscreen = async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
+      if (isGuest) {
+        const nowIso = new Date().toISOString();
+        useGuestStore.setState((state) => ({
+          tasks: state.tasks.map((t) => {
+            if (t.id !== task.id) return t;
+            const prevSessions = Array.isArray(t.sessions) ? t.sessions : [];
+            return {
+              ...t,
+              timeSpentSeconds:
+                sessionMode === "focus"
+                  ? (t.timeSpentSeconds || 0) + elapsedSeconds
+                  : t.timeSpentSeconds || 0,
+              sessions: [
+                ...prevSessions,
+                {
+                  id: `gs_${Date.now()}`,
+                  mode: sessionMode,
+                  durationSeconds: elapsedSeconds,
+                  note: "",
+                  createdAt: nowIso,
+                },
+              ],
+            };
+          }),
+        }));
       } else {
-        await document.exitFullscreen();
+        await saveFocusSession(task.id, sessionMode, elapsedSeconds);
+        router.refresh();
       }
-    } catch {
-      // Ignore fullscreen errors
-    }
-  };
+    },
+    [task, isGuest, router]
+  );
 
-  const handleCustomMinutesSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsed = Number(customMinutesInput);
-    if (!Number.isFinite(parsed) || parsed < 1) return;
-    setPomodoroCycle(false);
-    applyDuration(parsed, "focus");
-  };
+  const switchMode = useCallback((nextMode: TimerMode) => {
+    setIsRunning(false);
+    endTimeMsRef.current = null;
+    setMode(nextMode);
+    const secs = MODE_CONFIG[nextMode].minutes * 60;
+    sessionTotalSecondsRef.current = secs;
+    setSecondsLeft(secs);
+  }, []);
 
-  const handleToggleBreak = () => {
-    if (mode === "break") {
-      applyDuration(lastFocusMinutesRef.current, "focus");
+  const handleTimerFinished = useCallback(async () => {
+    setIsRunning(false);
+    endTimeMsRef.current = null;
+    const finishedMode = mode;
+    const duration = sessionTotalSecondsRef.current;
+
+    playChime();
+    await persistSession(finishedMode, duration);
+
+    if (finishedMode === "focus") {
+      const nextCount = pomodoroCount + 1;
+      setPomodoroCount(nextCount);
+      const nextMode: TimerMode =
+        nextCount % 4 === 0 ? "longBreak" : "shortBreak";
+      sendBrowserNotification(
+        "Focus session complete!",
+        nextMode === "longBreak"
+          ? "Great work! Time for a 15-minute long break."
+          : "Nice focus block! Take a 5-minute break."
+      );
+      setStatusBanner(
+        `Saved ${Math.round(duration / 60)}m focus session. Ready for ${
+          MODE_CONFIG[nextMode].label
+        }.`
+      );
+      switchMode(nextMode);
     } else {
-      applyDuration(5, "break");
+      sendBrowserNotification(
+        "Break finished!",
+        "Ready to jump back into your next focus block?"
+      );
+      setStatusBanner("Break complete. Ready for your next focus session.");
+      switchMode("focus");
+    }
+  }, [
+    mode,
+    pomodoroCount,
+    playChime,
+    persistSession,
+    sendBrowserNotification,
+    switchMode,
+  ]);
+
+  // Drift-free Date.now() interval
+  useEffect(() => {
+    if (!isRunning) return;
+    const id = setInterval(() => {
+      if (!endTimeMsRef.current) return;
+      const remaining = Math.ceil((endTimeMsRef.current - Date.now()) / 1000);
+      if (remaining <= 0) {
+        setSecondsLeft(0);
+        clearInterval(id);
+        void handleTimerFinished();
+      } else {
+        setSecondsLeft(remaining);
+      }
+    }, 250);
+    return () => clearInterval(id);
+  }, [isRunning, handleTimerFinished]);
+
+  // Update document title while running
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (isRunning) {
+      document.title = `${formatClock(secondsLeft)} · ${
+        task?.title ?? "FocusToDo"
+      }`;
+    } else {
+      document.title = "FocusToDo";
+    }
+    return () => {
+      document.title = "FocusToDo";
+    };
+  }, [isRunning, secondsLeft, task?.title]);
+
+  const handleToggleRun = () => {
+    if (isRunning) {
+      setIsRunning(false);
+      endTimeMsRef.current = null;
+    } else {
+      endTimeMsRef.current = Date.now() + secondsLeft * 1000;
+      setIsRunning(true);
+      setStatusBanner(null);
     }
   };
 
   const handleReset = () => {
     setIsRunning(false);
-    endTimestampRef.current = null;
-    setLiveElapsed(0);
-    setSecondsLeft(durationMinutes * 60);
-    setStatusMessage(null);
+    endTimeMsRef.current = null;
+    const secs = MODE_CONFIG[mode].minutes * 60;
+    sessionTotalSecondsRef.current = secs;
+    setSecondsLeft(secs);
   };
 
-  const handleLogPartial = async () => {
-    const logged = durationMinutes * 60 - secondsLeft;
-    if (logged < 10) {
-      setStatusMessage("Run the timer for at least 10 seconds to log a session.");
+  const handleLogElapsedNow = async () => {
+    const elapsed = sessionTotalSecondsRef.current - secondsLeft;
+    if (elapsed < 5) {
+      setStatusBanner("Run the timer for at least 5 seconds to log.");
       return;
     }
     setIsRunning(false);
-    endTimestampRef.current = null;
-    setLiveElapsed(0);
-    setSecondsLeft(durationMinutes * 60);
-
-    if (isGuest) {
-      guestSaveFocusSession(activeTask.id, mode, logged, sessionNote.trim());
-    } else {
-      await saveFocusSession(activeTask.id, mode, logged, sessionNote.trim());
-    }
-    setSessionNote("");
-    setStatusMessage(
-      `Logged ${Math.max(1, Math.round(logged / 60))}m ${mode} session.`
-    );
+    endTimeMsRef.current = null;
+    await persistSession(mode, elapsed);
+    setStatusBanner(`Logged ${formatClock(elapsed)} to this task.`);
+    handleReset();
   };
 
-  const handleToggleComplete = async () => {
-    const nextCompleted = !activeTask.completed;
-    if (nextCompleted && openSubtasksCount > 0) {
-      setStatusMessage("Finish or remove incomplete subtasks first.");
+  const handleToggleFullscreen = async () => {
+    if (typeof document === "undefined") return;
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+      setIsFullscreen(true);
+    } else {
+      await document.exitFullscreen();
+      setIsFullscreen(false);
+    }
+  };
+
+  const handleToggleNotifications = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission === "granted") {
+      setNotificationsEnabled((prev) => !prev);
       return;
     }
-    const today = getLocalDateString();
-    if (isGuest) {
-      const res = guestToggleTask(activeTask.id, nextCompleted, today);
-      if (res?.error) {
-        setStatusMessage(res.error);
-      } else {
-        setStatusMessage(
-          nextCompleted ? "Task marked complete!" : "Task reopened."
-        );
-      }
-    } else {
-      const res = await toggleTask(activeTask.id, nextCompleted, today);
-      if (res?.error) {
-        setStatusMessage(res.error);
-      } else {
-        setStatusMessage(
-          nextCompleted ? "Task marked complete!" : "Task reopened."
-        );
-      }
-    }
+    const perm = await Notification.requestPermission();
+    setNotificationsEnabled(perm === "granted");
   };
 
   const handleNotesChange = (value: string) => {
     setNotesDraft(value);
-    setNotesStatus("saving");
-    if (notesDebounceRef.current) clearTimeout(notesDebounceRef.current);
-
-    notesDebounceRef.current = setTimeout(async () => {
+    if (!task) return;
+    setNoteStatus("saving");
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(async () => {
       if (isGuest) {
-        guestUpdateTaskNotes(activeTask.id, value);
+        useGuestStore.setState((state) => ({
+          tasks: state.tasks.map((t) =>
+            t.id === task.id ? { ...t, notes: value } : t
+          ),
+        }));
       } else {
-        await updateTaskNotes(activeTask.id, value);
+        await updateTaskNotes(task.id, value);
       }
-      setNotesStatus("saved");
+      setNoteStatus("saved");
     }, 400);
   };
 
-  const handleParkThought = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const thought = parkThought.trim();
-    if (!thought) return;
-    const nextNotes = displayNotes
-      ? `${displayNotes.trimEnd()}\n• [Parked] ${thought}`
-      : `• [Parked] ${thought}`;
-    setParkThought("");
-    handleNotesChange(nextNotes);
+  const handleToggleTaskComplete = async () => {
+    if (!task) return;
+    const nextCompleted = !task.completed;
+    if (isGuest) {
+      useGuestStore.setState((state) => ({
+        tasks: state.tasks.map((t) =>
+          t.id === task.id ? { ...t, completed: nextCompleted } : t
+        ),
+      }));
+    } else {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      await toggleTask(task.id, nextCompleted, todayIso);
+      router.refresh();
+    }
   };
 
   const handleAddSubtask = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = newSubtaskTitle.trim();
-    if (!trimmed) return;
-    setNewSubtaskTitle("");
+    const title = newSubtask.trim();
+    if (!title || !task) return;
+    setNewSubtask("");
     if (isGuest) {
-      guestAddSubtask(activeTask.id, trimmed);
+      useGuestStore.setState((state) => ({
+        tasks: state.tasks.map((t) =>
+          t.id === task.id
+            ? {
+                ...t,
+                subtasks: [
+                  ...(t.subtasks ?? []),
+                  {
+                    id: `sub_${Date.now()}`,
+                    title,
+                    completed: false,
+                    order: (t.subtasks ?? []).length,
+                  },
+                ],
+              }
+            : t
+        ),
+      }));
     } else {
-      await addSubtask(activeTask.id, trimmed);
+      await addSubtask(task.id, title);
+      router.refresh();
     }
   };
 
-  const handleToggleSubtask = async (
-    subtaskId: string,
-    currentCompleted: boolean
-  ) => {
-    const nextCompleted = !currentCompleted;
+  const handleToggleSubtask = async (sub: FocusSubtask) => {
+    if (!task) return;
     if (isGuest) {
-      guestToggleSubtask(activeTask.id, subtaskId, nextCompleted);
+      useGuestStore.setState((state) => ({
+        tasks: state.tasks.map((t) =>
+          t.id === task.id
+            ? {
+                ...t,
+                subtasks: (t.subtasks ?? []).map((s) =>
+                  s.id === sub.id ? { ...s, completed: !s.completed } : s
+                ),
+              }
+            : t
+        ),
+      }));
     } else {
-      await toggleSubtask(subtaskId, nextCompleted);
+      await toggleSubtask(sub.id, !sub.completed);
+      router.refresh();
     }
   };
 
-  const handleDeleteSubtask = async (subtaskId: string) => {
+  const handleDeleteSubtask = async (subId: string) => {
+    if (!task) return;
     if (isGuest) {
-      guestDeleteSubtask(activeTask.id, subtaskId);
+      useGuestStore.setState((state) => ({
+        tasks: state.tasks.map((t) =>
+          t.id === task.id
+            ? {
+                ...t,
+                subtasks: (t.subtasks ?? []).filter((s) => s.id !== subId),
+              }
+            : t
+        ),
+      }));
     } else {
-      await deleteSubtask(subtaskId);
+      await deleteSubtask(subId);
+      router.refresh();
     }
   };
 
-  const handlePromoteSubtask = async (subtaskId: string) => {
-    const today = getLocalDateString();
+  const handlePromoteSubtask = async (sub: FocusSubtask) => {
+    if (!task) return;
     if (isGuest) {
-      guestPromoteSubtask(activeTask.id, subtaskId, true, today);
+      useGuestStore.setState((state) => {
+        const parentTask = state.tasks.find((item) => item.id === task.id);
+        const updatedTasks = state.tasks.map((t) =>
+          t.id === task.id
+            ? {
+                ...t,
+                subtasks: (t.subtasks ?? []).filter((s) => s.id !== sub.id),
+              }
+            : t
+        );
+        if (!parentTask) return { tasks: updatedTasks };
+        return {
+          tasks: [
+            ...updatedTasks,
+            {
+              ...parentTask,
+              id: `task_${Date.now()}`,
+              title: sub.title,
+              notes: "",
+              completed: false,
+              completedAt: null,
+              archived: false,
+              tags: [],
+              estimatedMinutes: 25,
+              timeSpentSeconds: 0,
+              recurrence: "none",
+              order: state.tasks.length,
+              createdAt: new Date().toISOString(),
+              subtasks: [],
+              sessions: [],
+            },
+          ],
+        };
+      });
+      setStatusBanner(`Promoted "${sub.title}" to a standalone task.`);
     } else {
-      await promoteSubtask(subtaskId, true, today);
+      await promoteSubtask(sub.id, false);
+      setStatusBanner(`Promoted "${sub.title}" to a standalone task.`);
+      router.refresh();
     }
-    setStatusMessage("Subtask moved to tomorrow as its own task.");
   };
+
+  const handleParkThought = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = thoughtInput.trim();
+    if (!text) return;
+    setParkedThoughts((prev) => [{ id: `pt_${Date.now()}`, text }, ...prev]);
+    setThoughtInput("");
+  };
+
+  if (isGuest && !isClient) {
+    return (
+      <div className="min-h-screen bg-[#0d0f17] flex items-center justify-center text-zinc-400 text-sm">
+        Loading focus workspace...
+      </div>
+    );
+  }
+
+  if (!task) {
+    return (
+      <div className="min-h-screen bg-[#0d0f17] text-zinc-100 flex flex-col items-center justify-center px-4 text-center">
+        <div className="rounded-2xl border border-white/10 bg-[#161925] p-8 max-w-md w-full space-y-4">
+          <h1 className="text-xl font-bold text-white">Task not found</h1>
+          <p className="text-sm text-zinc-400">
+            This task may have been deleted or belongs to another session.
+          </p>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 transition"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Tasks
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const totalModeSeconds = MODE_CONFIG[mode].minutes * 60;
+  const progressRatio = Math.max(
+    0,
+    Math.min(1, (totalModeSeconds - secondsLeft) / totalModeSeconds)
+  );
+  const radius = 112;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference * (1 - progressRatio);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Task Board
-        </Link>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {isGuest && (
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-              Guest Mode (saved locally)
+    <div className="min-h-screen bg-[#0d0f17] text-zinc-100">
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+        {/* Top Bar */}
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#161925] px-3.5 py-2 text-sm font-medium text-zinc-300 transition hover:border-white/20 hover:text-white"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Tasks
+            </Link>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#161925] px-3 py-1 text-xs font-medium text-zinc-300">
+              <span className="h-2 w-2 rounded-full bg-orange-500" />
+              {isGuest ? "Guest Mode" : "Cloud Synced"}
             </span>
-          )}
+          </div>
 
-          <button
-            type="button"
-            onClick={handleToggleNotifications}
-            title="Toggle browser notifications when timer finishes"
-            className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-              notificationsOn
-                ? "border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"
-                : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
-            }`}
-          >
-            {notificationsOn ? (
-              <Bell className="h-3.5 w-3.5" />
-            ) : (
-              <BellOff className="h-3.5 w-3.5" />
-            )}
-            {notificationsOn ? "Alerts On" : "Alerts Off"}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleFullscreen}
-            title="Toggle full-screen focus mode"
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
-          >
-            {isFullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5" />
-            ) : (
-              <Maximize2 className="h-3.5 w-3.5" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleComplete}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-1.5 text-xs font-semibold transition ${
-              activeTask.completed
-                ? "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
-                : "bg-emerald-600 text-white hover:bg-emerald-700"
-            }`}
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            {activeTask.completed ? "Completed (Reopen)" : "Mark complete"}
-          </button>
-        </div>
-      </div>
-
-      {statusMessage && (
-        <div className="mb-4 flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200">
-          <span>{statusMessage}</span>
-          <button
-            type="button"
-            onClick={() => setStatusMessage(null)}
-            aria-label="Dismiss message"
-            className="text-indigo-500 hover:text-indigo-700"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                <Sparkles className="h-3 w-3" />
-                {activeTask.project || "General"}
-              </span>
-              <h1 className="mt-2 text-xl font-bold text-slate-900 dark:text-slate-100">
-                {activeTask.title}
-              </h1>
-            </div>
-
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleTogglePomodoroCycle}
-              className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                pomodoroCycle
-                  ? "bg-rose-600 text-white"
-                  : "border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
-              }`}
+              onClick={() => setSoundEnabled((v) => !v)}
+              title={soundEnabled ? "Mute chime" : "Enable chime"}
+              className="rounded-xl border border-white/10 bg-[#161925] p-2.5 text-zinc-300 hover:border-white/20 hover:text-white transition"
             >
-              <Repeat className="h-3.5 w-3.5" />
-              {pomodoroCycle ? `Pomodoro ${pomodoroRound}/4` : "Pomodoro Cycle"}
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4 text-orange-400" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-zinc-500" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleNotifications}
+              title="Toggle browser notifications"
+              className="rounded-xl border border-white/10 bg-[#161925] p-2.5 text-zinc-300 hover:border-white/20 hover:text-white transition"
+            >
+              {notificationsEnabled ? (
+                <Bell className="h-4 w-4 text-orange-400" />
+              ) : (
+                <BellOff className="h-4 w-4 text-zinc-500" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              title="Toggle fullscreen"
+              className="rounded-xl border border-white/10 bg-[#161925] p-2.5 text-zinc-300 hover:border-white/20 hover:text-white transition"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-4 w-4 text-orange-400" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+            </button>
+            <Link
+              href="/stats"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#161925] px-3.5 py-2 text-sm font-medium text-zinc-300 hover:border-white/20 hover:text-white transition"
+            >
+              <BarChart3 className="h-4 w-4 text-orange-400" />
+              Stats
+            </Link>
+          </div>
+        </header>
+
+        {statusBanner && (
+          <div className="flex items-center justify-between rounded-xl border border-orange-500/30 bg-orange-500/10 px-4 py-2.5 text-sm text-orange-200">
+            <span>{statusBanner}</span>
+            <button
+              type="button"
+              onClick={() => setStatusBanner(null)}
+              className="text-xs text-orange-300 hover:text-white"
+            >
+              Dismiss
             </button>
           </div>
+        )}
 
-          <div className="mt-4 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
-              <span>
-                Invested {formatClock(investedSeconds)} / {estimatedMinutes}m (
-                {investedPct}%)
-              </span>
-              {openSubtasksCount > 0 && (
-                <span className="text-amber-600 dark:text-amber-400">
-                  {openSubtasksCount} subtask{openSubtasksCount > 1 ? "s" : ""}{" "}
-                  open
-                </span>
-              )}
-            </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-              <div
-                className="h-full rounded-full bg-indigo-600 transition-all"
-                style={{ width: `${investedPct}%` }}
-              />
-            </div>
-          </div>
+        {/* Main Workspace Grid */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Left: Timer & Task Header */}
+          <section className="lg:col-span-7 rounded-2xl border border-white/10 bg-[#161925] p-6 sm:p-8 flex flex-col items-center justify-between space-y-6">
+            <div className="w-full flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
+              <div className="space-y-2 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase ${
+                      task.priority === "high"
+                        ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                        : task.priority === "medium"
+                        ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                        : "bg-orange-500/15 text-orange-300 border border-orange-500/30"
+                    }`}
+                  >
+                    <Flag className="h-3 w-3" />
+                    {task.priority}
+                  </span>
+                  {task.project && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#0d0f17] px-2 py-0.5 text-xs text-zinc-300">
+                      <Folder className="h-3 w-3 text-orange-400" />
+                      {task.project}
+                    </span>
+                  )}
+                  <span className="text-xs text-zinc-400">
+                    Total focused: {Math.round(task.timeSpentSeconds / 60)}m
+                  </span>
+                </div>
+                <h1
+                  className={`text-xl sm:text-2xl font-bold tracking-tight ${
+                    task.completed
+                      ? "line-through text-zinc-500"
+                      : "text-white"
+                  }`}
+                >
+                  {task.title}
+                </h1>
+              </div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-            {[15, 25, 45, 60].map((mins) => (
               <button
-                key={mins}
                 type="button"
-                onClick={() => {
-                  setPomodoroCycle(false);
-                  applyDuration(mins, "focus");
-                }}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                  mode === "focus" && durationMinutes === mins && !pomodoroCycle
-                    ? "bg-indigo-600 text-white"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+                onClick={handleToggleTaskComplete}
+                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+                  task.completed
+                    ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
+                    : "border border-white/10 bg-[#0d0f17] text-zinc-200 hover:border-orange-500/40 hover:text-white"
                 }`}
               >
-                {mins}m
+                <CheckCircle2 className="h-4 w-4" />
+                {task.completed ? "Completed" : "Mark Done"}
               </button>
-            ))}
+            </div>
 
-            <form
-              onSubmit={handleCustomMinutesSubmit}
-              className="inline-flex items-center gap-1"
-            >
-              <input
-                type="number"
-                min={1}
-                max={240}
-                value={customMinutesInput}
-                onChange={(e) => setCustomMinutesInput(e.target.value)}
-                aria-label="Custom minutes"
-                className="w-14 rounded-lg border border-slate-200 px-2 py-1 text-center text-xs outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              />
-              <button
-                type="submit"
-                className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
-              >
-                Set
-              </button>
-            </form>
+            {/* Mode Tabs */}
+            <div className="inline-flex rounded-xl border border-white/10 bg-[#0d0f17] p-1">
+              {(Object.keys(MODE_CONFIG) as TimerMode[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => switchMode(m)}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-medium transition ${
+                    mode === m
+                      ? "bg-orange-500 text-white shadow"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  {MODE_CONFIG[m].label}
+                </button>
+              ))}
+            </div>
 
-            <button
-              type="button"
-              onClick={handleToggleBreak}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                mode === "break"
-                  ? "bg-emerald-600 text-white"
-                  : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
-              }`}
-            >
-              <Coffee className="h-3.5 w-3.5" />
-              {mode === "break" ? "Resume Work" : "Take Break (5m)"}
-            </button>
-          </div>
-
-          <div className="my-6 flex flex-col items-center">
-            <div className="relative flex h-44 w-44 items-center justify-center">
-              <svg
-                className="-rotate-90 transform"
-                width="176"
-                height="176"
-                viewBox="0 0 176 176"
-              >
+            {/* Circular Progress Ring */}
+            <div className="relative flex items-center justify-center py-2">
+              <svg className="h-64 w-64 -rotate-90" viewBox="0 0 256 256">
                 <circle
-                  cx="88"
-                  cy="88"
-                  r={ringRadius}
-                  stroke="currentColor"
-                  strokeWidth="8"
-                  fill="transparent"
-                  className="text-slate-100 dark:text-slate-800"
+                  cx="128"
+                  cy="128"
+                  r={radius}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.08)"
+                  strokeWidth="10"
                 />
                 <circle
-                  cx="88"
-                  cy="88"
-                  r={ringRadius}
-                  stroke="currentColor"
-                  strokeWidth="8"
+                  cx="128"
+                  cy="128"
+                  r={radius}
+                  fill="none"
+                  stroke={MODE_CONFIG[mode].ring}
+                  strokeWidth="10"
                   strokeLinecap="round"
-                  fill="transparent"
-                  strokeDasharray={ringCircumference}
-                  strokeDashoffset={ringOffset}
-                  className={
-                    mode === "break"
-                      ? "text-emerald-500 transition-all duration-500"
-                      : "text-indigo-600 transition-all duration-500"
-                  }
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeDashoffset}
+                  className="transition-all duration-300"
                 />
               </svg>
-              <div className="absolute text-center">
-                <div className="font-mono text-4xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-5xl sm:text-6xl font-bold tracking-tight text-white tabular-nums">
                   {formatClock(secondsLeft)}
-                </div>
-                <div className="mt-1 text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  {mode === "focus"
-                    ? pomodoroCycle
-                      ? `Round ${pomodoroRound}/4`
-                      : "Focus"
-                    : durationMinutes >= 15
-                      ? "Long Break"
-                      : "Short Break"}
-                </div>
+                </span>
+                <span
+                  className={`mt-2 text-xs font-semibold uppercase tracking-widest ${MODE_CONFIG[mode].accent}`}
+                >
+                  {MODE_CONFIG[mode].label} · Cycle #{pomodoroCount + 1}
+                </span>
               </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setIsRunning((r) => !r)}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
-            >
-              {isRunning ? (
-                <>
-                  <Pause className="h-4 w-4" />
-                  Pause
-                </>
-              ) : (
-                <>
-                  <Play className="h-4 w-4" />
-                  Start
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <RotateCcw className="h-4 w-4" />
-              Reset
-            </button>
-            <button
-              type="button"
-              onClick={handleLogPartial}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-            >
-              <Clock className="h-4 w-4" />
-              Log Now
-            </button>
-          </div>
-
-          <input
-            type="text"
-            value={sessionNote}
-            onChange={(e) => setSessionNote(e.target.value)}
-            placeholder="Optional session note (what are you tackling?)"
-            className="mt-5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          />
-
-          <form onSubmit={handleParkThought} className="mt-2.5 flex gap-2">
-            <input
-              type="text"
-              value={parkThought}
-              onChange={(e) => setParkThought(e.target.value)}
-              placeholder="Distracted? Park a thought into Notes..."
-              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
-            <button
-              type="submit"
-              className="rounded-xl bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200"
-            >
-              Park
-            </button>
-          </form>
-        </div>
-
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-              Subtasks ({activeTask.subtasks.filter((s) => s.completed).length}/
-              {activeTask.subtasks.length})
-            </h2>
-
-            <form onSubmit={handleAddSubtask} className="mt-3 flex gap-2">
-              <input
-                type="text"
-                value={newSubtaskTitle}
-                onChange={(e) => setNewSubtaskTitle(e.target.value)}
-                placeholder="Add a step..."
-                className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              />
+            {/* Timer Controls */}
+            <div className="flex flex-wrap items-center justify-center gap-3 w-full">
               <button
-                type="submit"
-                className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700"
+                type="button"
+                onClick={handleToggleRun}
+                className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:bg-orange-600"
               >
-                <Plus className="h-4 w-4" />
-                Add
+                {isRunning ? (
+                  <>
+                    <Pause className="h-4 w-4" />
+                    Pause
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-4 w-4" />
+                    Start {MODE_CONFIG[mode].label}
+                  </>
+                )}
               </button>
-            </form>
 
-            <ul className="mt-4 space-y-2">
-              {activeTask.subtasks.length === 0 ? (
-                <li className="text-sm text-slate-400">No subtasks yet.</li>
-              ) : (
-                activeTask.subtasks.map((sub) => (
-                  <li
-                    key={sub.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2 dark:border-slate-800"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleToggleSubtask(sub.id, sub.completed)}
-                      className="flex flex-1 items-center gap-2 text-left text-sm"
+              <button
+                type="button"
+                onClick={handleReset}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#0d0f17] px-4 py-3 text-sm font-medium text-zinc-300 hover:border-white/20 hover:text-white transition"
+              >
+                <RotateCcw className="h-4 w-4" />
+                Reset
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogElapsedNow}
+                className="inline-flex items-center gap-2 rounded-xl border border-orange-500/30 bg-orange-500/10 px-4 py-3 text-sm font-medium text-orange-300 hover:bg-orange-500/20 transition"
+              >
+                <Check className="h-4 w-4" />
+                Log Elapsed
+              </button>
+            </div>
+          </section>
+
+          {/* Right: Subtasks, Scratchpad, Notes */}
+          <aside className="lg:col-span-5 space-y-6">
+            {/* Subtasks */}
+            <div className="rounded-2xl border border-white/10 bg-[#161925] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  Subtasks (
+                  {(task.subtasks ?? []).filter((s) => s.completed).length}/
+                  {(task.subtasks ?? []).length})
+                </h2>
+              </div>
+
+              <form onSubmit={handleAddSubtask} className="flex gap-2">
+                <input
+                  type="text"
+                  value={newSubtask}
+                  onChange={(e) => setNewSubtask(e.target.value)}
+                  placeholder="Break this task into smaller steps..."
+                  className="flex-1 rounded-xl border border-white/10 bg-[#0d0f17] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center rounded-xl bg-orange-500 px-3.5 py-2 text-sm font-semibold text-white hover:bg-orange-600 transition"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </form>
+
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                {(task.subtasks ?? []).length === 0 ? (
+                  <p className="text-xs text-zinc-500 py-2">
+                    No subtasks yet. Add a step above to stay on track.
+                  </p>
+                ) : (
+                  (task.subtasks ?? []).map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="group flex items-center justify-between gap-2 rounded-xl border border-white/5 bg-[#0d0f17]/70 px-3 py-2"
                     >
-                      {sub.completed ? (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                      ) : (
-                        <Circle className="h-4 w-4 shrink-0 text-slate-400" />
-                      )}
-                      <span
-                        className={
-                          sub.completed
-                            ? "text-slate-400 line-through"
-                            : "text-slate-800 dark:text-slate-200"
-                        }
-                      >
-                        {sub.title}
-                      </span>
-                    </button>
-
-                    <div className="flex items-center gap-1">
-                      {!sub.completed && (
-                        <button
-                          type="button"
-                          onClick={() => handlePromoteSubtask(sub.id)}
-                          title="Move this to tomorrow as its own task"
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950"
-                        >
-                          Move to tomorrow
-                          <ArrowRight className="h-3 w-3" />
-                        </button>
-                      )}
                       <button
                         type="button"
-                        onClick={() => handleDeleteSubtask(sub.id)}
-                        title="Remove subtask"
-                        aria-label={`Remove subtask ${sub.title}`}
-                        className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                        onClick={() => handleToggleSubtask(sub)}
+                        className="flex items-center gap-2.5 text-left min-w-0 flex-1"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        {sub.completed ? (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-orange-400" />
+                        ) : (
+                          <Circle className="h-4 w-4 shrink-0 text-zinc-500" />
+                        )}
+                        <span
+                          className={`truncate text-sm ${
+                            sub.completed
+                              ? "line-through text-zinc-500"
+                              : "text-zinc-200"
+                          }`}
+                        >
+                          {sub.title}
+                        </span>
                       </button>
-                    </div>
-                  </li>
-                ))
-              )}
-            </ul>
-          </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-                Task Notes
-              </h2>
-              <span className="text-xs text-slate-400">
-                {notesStatus === "saving"
-                  ? "Saving..."
-                  : notesStatus === "saved"
+                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
+                        <button
+                          type="button"
+                          onClick={() => handlePromoteSubtask(sub)}
+                          title="Promote to standalone task"
+                          className="rounded-lg p-1 text-zinc-400 hover:bg-white/5 hover:text-orange-400"
+                        >
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSubtask(sub.id)}
+                          title="Delete subtask"
+                          className="rounded-lg p-1 text-zinc-400 hover:bg-white/5 hover:text-rose-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Park a Thought Scratchpad */}
+            <div className="rounded-2xl border border-white/10 bg-[#161925] p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-orange-400" />
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  Park a Thought
+                </h2>
+              </div>
+
+              <form onSubmit={handleParkThought} className="flex gap-2">
+                <input
+                  type="text"
+                  value={thoughtInput}
+                  onChange={(e) => setThoughtInput(e.target.value)}
+                  placeholder="Jot down a distraction without breaking focus..."
+                  className="flex-1 rounded-xl border border-white/10 bg-[#0d0f17] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl border border-white/10 bg-[#0d0f17] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-orange-500/40 hover:text-white transition"
+                >
+                  Park
+                </button>
+              </form>
+
+              {parkedThoughts.length > 0 && (
+                <ul className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
+                  {parkedThoughts.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#0d0f17]/60 px-3 py-1.5 text-xs text-zinc-300"
+                    >
+                      <span className="truncate">{item.text}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setParkedThoughts((prev) =>
+                            prev.filter((p) => p.id !== item.id)
+                          )
+                        }
+                        className="text-zinc-500 hover:text-rose-400"
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Debounced Task Notes */}
+            <div className="rounded-2xl border border-white/10 bg-[#161925] p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <StickyNote className="h-4 w-4 text-orange-400" />
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                    Session Notes
+                  </h2>
+                </div>
+                <span className="text-[11px] text-zinc-500">
+                  {noteStatus === "saving"
+                    ? "Saving..."
+                    : noteStatus === "saved"
                     ? "Saved"
                     : "Auto-saves"}
-              </span>
-            </div>
-            <textarea
-              rows={5}
-              value={displayNotes}
-              onChange={(e) => handleNotesChange(e.target.value)}
-              placeholder="Write context, links, or scratchpad notes..."
-              className="mt-3 w-full resize-y rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
-          </div>
-        </div>
-      </div>
+                </span>
+              </div>
 
-      <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-          Recent Focus Sessions ({activeTask.sessions.length})
-        </h2>
-        {activeTask.sessions.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-400">
-            No sessions logged for this task yet.
-          </p>
-        ) : (
-          <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
-            {activeTask.sessions.map((session) => (
-              <li
-                key={session.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
-              >
-                <div>
-                  <span className="font-medium capitalize text-slate-800 dark:text-slate-200">
-                    {session.mode}
-                  </span>
-                  {session.note && (
-                    <span className="ml-2 text-slate-500">— {session.note}</span>
-                  )}
-                </div>
-                <div className="text-xs text-slate-500">
-                  {Math.max(1, Math.round(session.durationSeconds / 60))}m •{" "}
-                  {new Date(session.createdAt).toLocaleDateString()}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+              <textarea
+                rows={4}
+                value={notesDraft}
+                onChange={(e) => handleNotesChange(e.target.value)}
+                placeholder="Write notes, links, or progress updates for this task..."
+                className="w-full rounded-xl border border-white/10 bg-[#0d0f17] p-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none resize-none"
+              />
+            </div>
+          </aside>
+        </div>
       </div>
     </div>
   );

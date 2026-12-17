@@ -26,11 +26,14 @@ model Task {
   completedAt      DateTime?
   updatedAt        DateTime       @updatedAt
 
-  userId           String?        
+  userId           String?
   user             User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   subtasks         Subtask[]
   sessions         FocusSession[]
+
+  @@index([userId, archived, order])
+  @@index([userId, completed])
 }
 
 model Subtask {
@@ -40,6 +43,8 @@ model Subtask {
   order     Int     @default(0)
   taskId    String
   task      Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
 }
 
 model FocusSession {
@@ -50,6 +55,8 @@ model FocusSession {
   createdAt       DateTime @default(now())
   taskId          String
   task            Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
 }
 
 model User {

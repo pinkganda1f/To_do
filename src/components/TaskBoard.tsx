@@ -52,6 +52,7 @@ import {
   Download,
   FileText,
   Filter,
+  Flag,
   FolderKanban,
   GripVertical,
   Keyboard,
@@ -59,8 +60,6 @@ import {
   ListTodo,
   LogIn,
   LogOut,
-  Moon,
-  Palette,
   Play,
   Plus,
   Repeat,
@@ -69,7 +68,7 @@ import {
   Share2,
   Sparkles,
   Square,
-  Sun,
+  Tag,
   Timer,
   Trash2,
   X,
@@ -100,7 +99,6 @@ export type PriorityOption = "low" | "medium" | "high";
 export type RecurrenceOption = "none" | "daily" | "weekly";
 type TabFilter = "TODAY" | "UPCOMING" | "ALL" | "COMPLETED";
 type ViewMode = "LIST" | "PLAN" | "CALENDAR" | "MATRIX" | "ARCHIVE";
-type ThemeMode = "light" | "dark" | "ocean";
 
 export interface SubtaskItem {
   id: string;
@@ -151,40 +149,13 @@ interface UndoToastState {
 }
 
 const PRIORITY_BADGE: Record<PriorityOption, string> = {
-  high: "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30",
-  medium:
-    "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
-  low: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
-};
-
-const THEME_CLASSES: Record<ThemeMode, string> = {
-  light: "bg-slate-50 text-slate-900",
-  dark: "bg-slate-950 text-slate-100 dark",
-  ocean: "bg-sky-950 text-sky-50 dark",
+  high: "bg-rose-500/20 text-rose-300 border-rose-500/30",
+  medium: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+  low: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
 };
 
 function subscribeNoop() {
   return () => {};
-}
-
-function subscribeTheme(cb: () => void) {
-  window.addEventListener("storage", cb);
-  window.addEventListener("focustodo-theme-change", cb);
-  return () => {
-    window.removeEventListener("storage", cb);
-    window.removeEventListener("focustodo-theme-change", cb);
-  };
-}
-
-function getThemeSnapshot(): ThemeMode {
-  const saved = localStorage.getItem("focustodo-theme");
-  return saved === "light" || saved === "dark" || saved === "ocean"
-    ? saved
-    : "dark";
-}
-
-function getThemeServerSnapshot(): ThemeMode {
-  return "dark";
 }
 
 function subscribeLocation(cb: () => void) {
@@ -355,11 +326,11 @@ function SortableTaskRow({
       style={style}
       className={`group rounded-2xl border transition-all ${
         isSelected
-          ? "border-indigo-500 bg-indigo-500/5"
+          ? "border-orange-500 bg-orange-500/10"
           : isOverdue
-            ? "border-rose-500/40 bg-white dark:bg-slate-900/90"
-            : "border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90"
-      } shadow-xs hover:shadow-md`}
+            ? "border-rose-500/40 bg-[#161925]"
+            : "border-white/10 bg-[#161925] hover:border-white/20"
+      }`}
     >
       <div
         onTouchStart={handleTouchStart}
@@ -377,7 +348,7 @@ function SortableTaskRow({
             aria-label="Drag to reorder"
             {...attributes}
             {...listeners}
-            className="mt-1 hidden sm:inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 cursor-grab active:cursor-grabbing"
+            className="mt-1 hidden sm:inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-white/5 hover:text-slate-300 cursor-grab active:cursor-grabbing"
           >
             <GripVertical className="h-4 w-4" />
           </button>
@@ -388,12 +359,12 @@ function SortableTaskRow({
             type="button"
             onClick={() => onToggleSelect(task.id)}
             aria-label={isSelected ? "Deselect task" : "Select task"}
-            className="mt-0.5 inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-indigo-500 hover:bg-indigo-500/10"
+            className="mt-0.5 inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-orange-400 hover:bg-orange-500/10"
           >
             {isSelected ? (
               <CheckSquare className="h-5 w-5" />
             ) : (
-              <Square className="h-5 w-5 text-slate-400" />
+              <Square className="h-5 w-5 text-slate-500" />
             )}
           </button>
         )}
@@ -405,7 +376,7 @@ function SortableTaskRow({
           className={`mt-0.5 inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-full border transition ${
             task.completed
               ? "border-emerald-500 bg-emerald-500 text-white"
-              : "border-slate-300 dark:border-slate-600 hover:border-indigo-500"
+              : "border-orange-500/50 hover:border-orange-400 hover:bg-orange-500/10"
           }`}
         >
           {task.completed && <Check className="h-4 w-4" />}
@@ -435,7 +406,7 @@ function SortableTaskRow({
                     setEditingTitle(false);
                   }
                 }}
-                className="w-full rounded-lg border border-indigo-400 bg-transparent px-2 py-1 text-sm font-medium outline-none"
+                className="w-full rounded-lg border border-orange-500 bg-[#0d0f17] px-2 py-1 text-sm font-medium text-white outline-none"
               />
             ) : (
               <button
@@ -447,8 +418,8 @@ function SortableTaskRow({
                 onClick={() => onToggleExpand(task.id)}
                 className={`text-left text-sm sm:text-base font-medium leading-snug ${
                   task.completed
-                    ? "line-through text-slate-400 dark:text-slate-500"
-                    : "text-slate-900 dark:text-slate-100"
+                    ? "line-through text-slate-500"
+                    : "text-slate-100"
                 }`}
               >
                 {task.title}
@@ -456,64 +427,64 @@ function SortableTaskRow({
             )}
           </div>
 
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
             <span
-              className={`inline-flex items-center rounded-full border px-2 py-0.5 font-medium uppercase ${PRIORITY_BADGE[priority]}`}
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 font-semibold uppercase tracking-wide text-[11px] ${PRIORITY_BADGE[priority]}`}
             >
               {priority}
             </span>
 
             {task.project && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2 py-0.5 font-medium text-indigo-600 dark:text-indigo-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 border border-orange-500/25 px-2.5 py-0.5 font-medium text-orange-300 text-[11px]">
                 #{task.project}
               </span>
             )}
 
             {task.dueDate && (
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium text-[11px] ${
                   isOverdue
-                    ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                    ? "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                    : "bg-white/5 text-slate-300 border border-white/10"
                 }`}
               >
-                <Calendar className="h-3 w-3" />
+                <Calendar className="h-3 w-3 text-slate-400" />
                 {formatDateLabel(task.dueDate, todayISO)}
               </span>
             )}
 
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-slate-600 dark:text-slate-300">
-              <Clock className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/10 px-2.5 py-0.5 text-slate-300 text-[11px]">
+              <Clock className="h-3 w-3 text-slate-400" />
               {task.estimatedMinutes}m
               {task.timeSpentSeconds > 0 && (
-                <span className="text-emerald-600 dark:text-emerald-400">
-                  ({formatDurationShort(task.timeSpentSeconds)} logged)
+                <span className="text-emerald-400">
+                  ({formatDurationShort(task.timeSpentSeconds)})
                 </span>
               )}
             </span>
 
             {recurrence !== "none" && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 px-2 py-0.5 text-violet-600 dark:text-violet-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 border border-orange-500/25 px-2.5 py-0.5 text-orange-300 text-[11px]">
                 <Repeat className="h-3 w-3" />
                 {recurrence}
               </span>
             )}
 
             {task.subtasks.length > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-slate-600 dark:text-slate-300">
-                <ListTodo className="h-3 w-3" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/10 px-2.5 py-0.5 text-slate-300 text-[11px]">
+                <ListTodo className="h-3 w-3 text-slate-400" />
                 {completedSubtasks}/{task.subtasks.length}
               </span>
             )}
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
           {!task.archived && (
             <Link
               href={`/focus/${task.id}`}
               aria-label={`Focus on ${task.title}`}
-              className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 transition"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white shadow-md shadow-orange-500/20 hover:bg-orange-400 transition"
             >
               <Play className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Focus</span>
@@ -527,7 +498,7 @@ function SortableTaskRow({
                 disabled={isFirst}
                 onClick={() => onMoveByOffset(task.id, -1)}
                 aria-label="Move task up"
-                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-slate-800"
+                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/5 hover:text-white disabled:opacity-25"
               >
                 <ArrowUp className="h-4 w-4" />
               </button>
@@ -536,7 +507,7 @@ function SortableTaskRow({
                 disabled={isLast}
                 onClick={() => onMoveByOffset(task.id, 1)}
                 aria-label="Move task down"
-                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-slate-800"
+                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/5 hover:text-white disabled:opacity-25"
               >
                 <ArrowDown className="h-4 w-4" />
               </button>
@@ -547,7 +518,7 @@ function SortableTaskRow({
             type="button"
             onClick={() => onToggleExpand(task.id)}
             aria-label={isExpanded ? "Collapse details" : "Expand details"}
-            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/5 hover:text-white"
           >
             {isExpanded ? (
               <ChevronDown className="h-4 w-4" />
@@ -559,9 +530,9 @@ function SortableTaskRow({
       </div>
 
       {isExpanded && (
-        <div className="border-t border-slate-200/70 dark:border-slate-800 px-4 py-3.5 space-y-3 text-sm">
+        <div className="border-t border-white/10 px-4 py-3.5 space-y-3 text-sm bg-[#121420]/60 rounded-b-2xl">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <label className="flex flex-col gap-1 text-xs text-slate-500 dark:text-slate-400">
+            <label className="flex flex-col gap-1 text-xs text-slate-400">
               Priority
               <select
                 value={priority}
@@ -570,7 +541,7 @@ function SortableTaskRow({
                     priority: e.target.value as PriorityOption,
                   })
                 }
-                className="min-h-9.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-2.5 text-sm text-slate-900 dark:text-slate-100"
+                className="min-h-9.5 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
               >
                 <option value="high">High</option>
                 <option value="medium">Medium</option>
@@ -578,7 +549,7 @@ function SortableTaskRow({
               </select>
             </label>
 
-            <label className="flex flex-col gap-1 text-xs text-slate-500 dark:text-slate-400">
+            <label className="flex flex-col gap-1 text-xs text-slate-400">
               Due Date
               <input
                 type="date"
@@ -588,11 +559,11 @@ function SortableTaskRow({
                     dueDate: e.target.value || null,
                   })
                 }
-                className="min-h-9.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-2.5 text-sm text-slate-900 dark:text-slate-100"
+                className="min-h-9.5 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
               />
             </label>
 
-            <label className="flex flex-col gap-1 text-xs text-slate-500 dark:text-slate-400">
+            <label className="flex flex-col gap-1 text-xs text-slate-400">
               Estimate (mins)
               <input
                 type="number"
@@ -608,11 +579,11 @@ function SortableTaskRow({
                     ),
                   })
                 }
-                className="min-h-9.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-2.5 text-sm text-slate-900 dark:text-slate-100"
+                className="min-h-9.5 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
               />
             </label>
 
-            <label className="flex flex-col gap-1 text-xs text-slate-500 dark:text-slate-400">
+            <label className="flex flex-col gap-1 text-xs text-slate-400">
               Recurrence
               <select
                 value={recurrence}
@@ -621,7 +592,7 @@ function SortableTaskRow({
                     recurrence: e.target.value as RecurrenceOption,
                   })
                 }
-                className="min-h-9.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-2.5 text-sm text-slate-900 dark:text-slate-100"
+                className="min-h-9.5 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
               >
                 <option value="none">None</option>
                 <option value="daily">Daily</option>
@@ -631,7 +602,7 @@ function SortableTaskRow({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <label className="flex flex-col gap-1 text-xs text-slate-500 dark:text-slate-400">
+            <label className="flex flex-col gap-1 text-xs text-slate-400">
               Project Tag
               <input
                 type="text"
@@ -642,11 +613,11 @@ function SortableTaskRow({
                   if (val !== task.project)
                     onUpdateField(task.id, { project: val });
                 }}
-                className="min-h-9.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-2.5 text-sm text-slate-900 dark:text-slate-100"
+                className="min-h-9.5 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
               />
             </label>
 
-            <label className="flex flex-col gap-1 text-xs text-slate-500 dark:text-slate-400">
+            <label className="flex flex-col gap-1 text-xs text-slate-400">
               Notes
               <input
                 type="text"
@@ -657,19 +628,19 @@ function SortableTaskRow({
                   if (val !== task.notes)
                     onUpdateField(task.id, { notes: val });
                 }}
-                className="min-h-9.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-2.5 text-sm text-slate-900 dark:text-slate-100"
+                className="min-h-9.5 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
               />
             </label>
           </div>
 
           <div className="space-y-2 pt-1">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">
               Subtasks
             </div>
             {task.subtasks.map((sub) => (
               <div
                 key={sub.id}
-                className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 px-3 py-1.5"
+                className="flex items-center justify-between gap-2 rounded-xl bg-white/5 px-3 py-1.5"
               >
                 <button
                   type="button"
@@ -682,14 +653,14 @@ function SortableTaskRow({
                     className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                       sub.completed
                         ? "border-emerald-500 bg-emerald-500 text-white"
-                        : "border-slate-400"
+                        : "border-slate-500"
                     }`}
                   >
                     {sub.completed && <Check className="h-3 w-3" />}
                   </span>
                   <span
                     className={`truncate text-sm ${
-                      sub.completed ? "line-through text-slate-400" : ""
+                      sub.completed ? "line-through text-slate-500" : "text-slate-200"
                     }`}
                   >
                     {sub.title}
@@ -699,7 +670,7 @@ function SortableTaskRow({
                   <button
                     type="button"
                     onClick={() => onPromoteSubtask(task.id, sub.id, true)}
-                    className="rounded-lg px-2 py-1 text-xs text-indigo-600 hover:bg-indigo-500/10 dark:text-indigo-400"
+                    className="rounded-lg px-2 py-1 text-xs text-orange-400 hover:bg-orange-500/10"
                   >
                     Promote
                   </button>
@@ -707,7 +678,7 @@ function SortableTaskRow({
                     type="button"
                     aria-label="Delete subtask"
                     onClick={() => onDeleteSubtask(task.id, sub.id)}
-                    className="rounded-lg p-1 text-slate-400 hover:text-rose-500"
+                    className="rounded-lg p-1 text-slate-400 hover:text-rose-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -730,23 +701,23 @@ function SortableTaskRow({
                 value={newSubtaskTitle}
                 onChange={(e) => setNewSubtaskTitle(e.target.value)}
                 placeholder="Add a subtask..."
-                className="min-h-9 flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 text-sm outline-none focus:border-indigo-500"
+                className="min-h-9 flex-1 rounded-xl border border-white/10 bg-[#0d0f17] px-3 text-sm text-slate-100 outline-none focus:border-orange-500"
               />
               <button
                 type="submit"
-                className="min-h-9 rounded-xl bg-slate-900 dark:bg-slate-700 px-3 text-xs font-semibold text-white hover:opacity-90"
+                className="min-h-9 rounded-xl bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/15"
               >
                 Add
               </button>
             </form>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => onDuplicate(task)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-medium text-slate-200 hover:bg-white/10"
               >
                 <Copy className="h-3.5 w-3.5" />
                 Duplicate
@@ -756,7 +727,7 @@ function SortableTaskRow({
                 <button
                   type="button"
                   onClick={() => onRestore(task)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
                 >
                   <ArchiveRestore className="h-3.5 w-3.5" />
                   Restore
@@ -765,7 +736,7 @@ function SortableTaskRow({
                 <button
                   type="button"
                   onClick={() => onArchive(task)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-medium text-slate-200 hover:bg-white/10"
                 >
                   <Archive className="h-3.5 w-3.5" />
                   Archive
@@ -776,7 +747,7 @@ function SortableTaskRow({
             <button
               type="button"
               onClick={() => onDelete(task)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-rose-500/10 px-3 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/20"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-rose-500/15 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/25"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Delete Permanently
@@ -801,11 +772,6 @@ export default function TaskBoard({
     subscribeNoop,
     () => true,
     () => false
-  );
-  const theme = useSyncExternalStore(
-    subscribeTheme,
-    getThemeSnapshot,
-    getThemeServerSnapshot
   );
   const locationSearch = useSyncExternalStore(
     subscribeLocation,
@@ -928,13 +894,6 @@ export default function TaskBoard({
     setTimeout(() => setInfoToast(null), 3000);
   }, []);
 
-  const cycleTheme = useCallback(() => {
-    const next: ThemeMode =
-      theme === "dark" ? "light" : theme === "light" ? "ocean" : "dark";
-    localStorage.setItem("focustodo-theme", next);
-    window.dispatchEvent(new Event("focustodo-theme-change"));
-  }, [theme]);
-
   useEffect(() => {
     if (
       mergedOnceRef.current ||
@@ -948,9 +907,9 @@ export default function TaskBoard({
     const toImport = guestStore.tasks;
     startTransition(async () => {
       const res = await importTasks(toImport);
-      if (res && "count" in res) {
+      if (res && "imported" in res) {
         useGuestStore.setState({ tasks: [] });
-        showInfo(`Merged ${res.count} guest task(s) into your account.`);
+        showInfo(`Merged ${res.imported} guest task(s) into your account.`);
       }
     });
   }, [isGuest, isClient, guestStore.tasks, showInfo]);
@@ -1042,6 +1001,26 @@ export default function TaskBoard({
   const archivedTasks = useMemo(
     () => optimisticTasks.filter((t) => t.archived),
     [optimisticTasks]
+  );
+
+  const todayFocusMinutes = useMemo(() => {
+    let totalSeconds = 0;
+    activeTasks.forEach((t) => {
+      (t.sessions ?? []).forEach((s) => {
+        const d =
+          s.createdAt instanceof Date
+            ? toLocalISODate(s.createdAt)
+            : toLocalISODate(new Date(s.createdAt));
+        if (d === todayISO) totalSeconds += s.durationSeconds;
+      });
+    });
+    return Math.floor(totalSeconds / 60);
+  }, [activeTasks, todayISO]);
+
+  const todayGoalMinutes = 45;
+  const todayGoalPct = Math.min(
+    100,
+    Math.round((todayFocusMinutes / todayGoalMinutes) * 100)
   );
 
   const filteredTasks = useMemo(() => {
@@ -1359,6 +1338,12 @@ export default function TaskBoard({
     });
   };
 
+  const escapeCsvCell = (value: string | number | null | undefined): string => {
+    const raw = String(value ?? "");
+    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+
   const handleExportCSV = () => {
     const headers = [
       "Title",
@@ -1372,14 +1357,14 @@ export default function TaskBoard({
     ];
     const rows = activeTasks.map((t) =>
       [
-        `"${t.title.replace(/"/g, '""')}"`,
-        t.completed ? "Done" : "Open",
-        t.priority,
-        t.project ?? "",
-        t.dueDate ?? "",
-        String(t.estimatedMinutes),
-        String(t.timeSpentSeconds),
-        t.recurrence,
+        escapeCsvCell(t.title),
+        escapeCsvCell(t.completed ? "Done" : "Open"),
+        escapeCsvCell(t.priority),
+        escapeCsvCell(t.project ?? ""),
+        escapeCsvCell(t.dueDate ?? ""),
+        escapeCsvCell(t.estimatedMinutes),
+        escapeCsvCell(t.timeSpentSeconds),
+        escapeCsvCell(t.recurrence),
       ].join(",")
     );
     const blob = new Blob([[headers.join(","), ...rows].join("\n")], {
@@ -1535,23 +1520,24 @@ export default function TaskBoard({
   }, [activeTasks, commandQuery]);
 
   const completedCount = activeTasks.filter((t) => t.completed).length;
+  const openCount = activeTasks.length - completedCount;
 
   return (
-    <div className={`min-h-screen transition-colors ${THEME_CLASSES[theme]}`}>
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 pb-24">
-        <header className="flex flex-wrap items-center justify-between gap-3 mb-6">
+    <div className="min-h-screen bg-[#0d0f17] text-slate-100">
+      <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 pb-24">
+        {/* Top Navbar */}
+        <header className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-white/10">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-md shadow-indigo-500/20">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500 text-white shadow-lg shadow-orange-500/25">
               <Timer className="h-5 w-5" />
             </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight">FocusToDo</h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {isGuest
-                  ? "Guest Mode (saved locally in browser)"
-                  : `Signed in as ${userName || "User"}`}
-              </p>
-            </div>
+            <h1 className="text-lg font-bold tracking-tight text-white">
+              FocusToDo
+            </h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#161925] px-2.5 py-1 text-xs font-medium text-slate-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+              {isGuest ? "Guest Mode" : userName || "Account"}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1561,43 +1547,28 @@ export default function TaskBoard({
                 setShowCommandPalette(true);
                 setCommandQuery("");
               }}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#161925] px-3 text-xs font-medium text-slate-200 hover:bg-white/5 transition"
             >
-              <Command className="h-3.5 w-3.5" />
+              <Command className="h-3.5 w-3.5 text-slate-400" />
               <span className="hidden sm:inline">Palette</span>
-              <kbd className="hidden md:inline rounded bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 text-[10px]">
+              <kbd className="hidden md:inline rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">
                 Ctrl+K
               </kbd>
             </button>
 
             <Link
               href="/stats"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#161925] px-3 text-xs font-medium text-slate-200 hover:bg-white/5 transition"
             >
-              <BarChart3 className="h-3.5 w-3.5" />
+              <BarChart3 className="h-3.5 w-3.5 text-orange-400" />
               <span>Stats</span>
             </Link>
 
             <button
               type="button"
-              onClick={cycleTheme}
-              aria-label="Cycle theme"
-              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              {theme === "light" ? (
-                <Sun className="h-4 w-4" />
-              ) : theme === "dark" ? (
-                <Moon className="h-4 w-4" />
-              ) : (
-                <Palette className="h-4 w-4" />
-              )}
-            </button>
-
-            <button
-              type="button"
               onClick={() => setShowShortcuts(true)}
               aria-label="Keyboard shortcuts"
-              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-white/10 bg-[#161925] text-slate-300 hover:bg-white/5 transition"
             >
               <Keyboard className="h-4 w-4" />
             </button>
@@ -1605,7 +1576,7 @@ export default function TaskBoard({
             {isGuest ? (
               <Link
                 href="/login"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white hover:bg-indigo-500"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-orange-500 px-3.5 text-xs font-semibold text-white shadow-md shadow-orange-500/20 hover:bg-orange-400 transition"
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Sign In / Sync
@@ -1614,7 +1585,7 @@ export default function TaskBoard({
               <button
                 type="button"
                 onClick={() => setShowSignOutModal(true)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#161925] px-3 text-xs font-medium text-slate-200 hover:bg-white/5 transition"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign Out
@@ -1624,8 +1595,8 @@ export default function TaskBoard({
         </header>
 
         {shareImportPrompt && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-500/40 bg-indigo-500/10 p-4">
-            <div className="text-sm">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-500/40 bg-orange-500/10 p-4">
+            <div className="text-sm text-slate-100">
               <strong>Shared task list detected:</strong>{" "}
               {shareImportPrompt.length} task(s) ready to import.
             </div>
@@ -1633,14 +1604,14 @@ export default function TaskBoard({
               <button
                 type="button"
                 onClick={handleAcceptSharedTasks}
-                className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+                className="rounded-xl bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-400"
               >
                 Import Tasks
               </button>
               <button
                 type="button"
                 onClick={clearShareUrl}
-                className="rounded-xl border border-slate-400/40 px-3 py-1.5 text-xs font-medium"
+                className="rounded-xl border border-white/20 px-3 py-1.5 text-xs font-medium text-slate-200"
               >
                 Dismiss
               </button>
@@ -1648,23 +1619,30 @@ export default function TaskBoard({
           </div>
         )}
 
+        {/* Quick-Add Bar */}
         <form onSubmit={handleQuickAdd} className="mb-5">
-          <div className="flex flex-col sm:flex-row gap-2">
-            <div className="relative flex-1">
-              <Sparkles className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-500" />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl border border-orange-500/40 focus-within:border-orange-500 bg-[#161925] p-1.5 shadow-lg shadow-black/20">
+            <div className="relative flex-1 flex items-center">
+              <Sparkles className="pointer-events-none ml-3 h-4 w-4 shrink-0 text-orange-400" />
               <input
                 ref={quickInputRef}
                 type="text"
                 value={quickText}
                 onChange={(e) => setQuickText(e.target.value)}
                 placeholder='Quick add: "Finish report #work !high next friday 45m daily"'
-                className="min-h-11 w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-10 pr-4 text-sm outline-none focus:border-indigo-500 shadow-xs"
+                className="min-h-10 w-full bg-transparent px-3 text-sm text-slate-100 placeholder:text-slate-500 outline-none"
               />
+              <div className="hidden md:flex items-center gap-2.5 pr-3 text-slate-500">
+                <Flag className="h-3.5 w-3.5" />
+                <Calendar className="h-3.5 w-3.5" />
+                <Tag className="h-3.5 w-3.5" />
+                <Clock className="h-3.5 w-3.5" />
+              </div>
             </div>
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-orange-500 px-5 text-sm font-semibold text-white hover:bg-orange-400 disabled:opacity-60 transition"
             >
               <Plus className="h-4 w-4" />
               Add Task
@@ -1672,14 +1650,15 @@ export default function TaskBoard({
           </div>
         </form>
 
+        {/* View Switcher + Export / Bulk Toolbar */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-white/10 bg-[#161925] p-1">
             {(
               [
                 { id: "LIST", label: "List", icon: ListTodo },
                 { id: "PLAN", label: "Plan My Day", icon: CheckCircle2 },
                 { id: "CALENDAR", label: "7-Day", icon: CalendarDays },
-                { id: "MATRIX", label: "Eisenhower", icon: LayoutGrid },
+                { id: "MATRIX", label: "Eisenhower Matrix", icon: LayoutGrid },
                 {
                   id: "ARCHIVE",
                   label: `Archive (${archivedTasks.length})`,
@@ -1693,8 +1672,8 @@ export default function TaskBoard({
                 onClick={() => setViewMode(id)}
                 className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
                   viewMode === id
-                    ? "bg-indigo-600 text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    ? "bg-orange-500/15 text-orange-400 border border-orange-500/30"
+                    : "text-slate-400 hover:bg-white/5 hover:text-slate-200"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -1710,10 +1689,10 @@ export default function TaskBoard({
                 setBulkMode((prev) => !prev);
                 setSelectedIds({});
               }}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium ${
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition ${
                 bulkMode
-                  ? "border-indigo-500 bg-indigo-500/10 text-indigo-500"
-                  : "border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  ? "border-orange-500 bg-orange-500/15 text-orange-400"
+                  : "border-white/10 bg-[#161925] text-slate-300 hover:bg-white/5"
               }`}
             >
               <CheckSquare className="h-3.5 w-3.5" />
@@ -1723,7 +1702,7 @@ export default function TaskBoard({
             <button
               type="button"
               onClick={handleExportCSV}
-              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[#161925] px-2.5 text-xs font-medium text-slate-300 hover:bg-white/5"
             >
               <Download className="h-3.5 w-3.5" />
               CSV
@@ -1732,7 +1711,7 @@ export default function TaskBoard({
             <button
               type="button"
               onClick={handleExportMarkdown}
-              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[#161925] px-2.5 text-xs font-medium text-slate-300 hover:bg-white/5"
             >
               <FileText className="h-3.5 w-3.5" />
               MD
@@ -1741,7 +1720,7 @@ export default function TaskBoard({
             <button
               type="button"
               onClick={handleCopyShareLink}
-              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[#161925] px-2.5 text-xs font-medium text-slate-300 hover:bg-white/5"
             >
               <Share2 className="h-3.5 w-3.5" />
               Share
@@ -1750,9 +1729,9 @@ export default function TaskBoard({
         </div>
 
         {bulkMode && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-500/40 bg-indigo-500/10 p-3 text-xs">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-orange-500/40 bg-orange-500/10 p-3 text-xs">
             <div className="flex items-center gap-2">
-              <span className="font-semibold">
+              <span className="font-semibold text-orange-300">
                 {selectedIdList.length} selected
               </span>
               <button
@@ -1764,14 +1743,14 @@ export default function TaskBoard({
                   });
                   setSelectedIds(next);
                 }}
-                className="underline hover:text-indigo-500"
+                className="underline hover:text-orange-400"
               >
                 Select all visible
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedIds({})}
-                className="underline hover:text-indigo-500"
+                className="underline hover:text-orange-400"
               >
                 Clear
               </button>
@@ -1787,7 +1766,7 @@ export default function TaskBoard({
               <button
                 type="button"
                 onClick={handleBulkArchive}
-                className="rounded-xl bg-slate-700 px-3 py-1.5 font-semibold text-white hover:bg-slate-600"
+                className="rounded-xl bg-white/10 px-3 py-1.5 font-semibold text-white hover:bg-white/20"
               >
                 Archive
               </button>
@@ -1795,12 +1774,12 @@ export default function TaskBoard({
                 type="date"
                 value={bulkDate}
                 onChange={(e) => setBulkDate(e.target.value)}
-                className="rounded-xl border border-slate-300 dark:border-slate-600 bg-transparent px-2 py-1"
+                className="rounded-xl border border-white/15 bg-[#0d0f17] px-2 py-1 text-slate-100"
               />
               <button
                 type="button"
                 onClick={() => handleBulkReschedule(bulkDate)}
-                className="rounded-xl bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500"
+                className="rounded-xl bg-orange-500 px-3 py-1.5 font-semibold text-white hover:bg-orange-400"
               >
                 Reschedule
               </button>
@@ -1808,513 +1787,583 @@ export default function TaskBoard({
           </div>
         )}
 
-        {viewMode === "LIST" && (
-          <>
-            <div className="mb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(["TODAY", "UPCOMING", "ALL", "COMPLETED"] as const).map(
-                  (t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setTab(t)}
-                      className={`min-h-9 rounded-xl px-3.5 text-xs font-semibold transition ${
-                        tab === t
-                          ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
-                          : "bg-slate-200/60 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
-                      }`}
-                    >
-                      {t === "TODAY"
-                        ? "Today"
-                        : t === "UPCOMING"
-                          ? "Upcoming"
-                          : t === "ALL"
-                            ? `All (${activeTasks.length})`
-                            : `Completed (${completedCount})`}
-                    </button>
-                  )
-                )}
-
-                {completedCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearCompleted}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-medium text-slate-500 hover:text-rose-500"
-                  >
-                    <Archive className="h-3.5 w-3.5" />
-                    Archive Completed
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative flex-1 sm:w-48">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                  <input
-                    ref={searchInputRef}
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search (/)..."
-                    className="min-h-9 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-8 pr-3 text-xs outline-none focus:border-indigo-500"
-                  />
-                </div>
-
-                <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2">
-                  <FolderKanban className="h-3.5 w-3.5 text-slate-400" />
-                  <select
-                    value={projectFilter}
-                    onChange={(e) => setProjectFilter(e.target.value)}
-                    aria-label="Filter by project"
-                    className="min-h-9 bg-transparent text-xs outline-none"
-                  >
-                    <option value="ALL">All Projects</option>
-                    {projects.map((p) => (
-                      <option key={p} value={p}>
-                        #{p}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2">
-                  <Filter className="h-3.5 w-3.5 text-slate-400" />
-                  <select
-                    value={priorityFilter}
-                    onChange={(e) =>
-                      setPriorityFilter(
-                        e.target.value as "ALL" | PriorityOption
+        {/* Main Content + Daily Focus Goal Side Card */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-5 items-start">
+          <div className="min-w-0">
+            {viewMode === "LIST" && (
+              <>
+                <div className="mb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(["TODAY", "UPCOMING", "ALL", "COMPLETED"] as const).map(
+                      (t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setTab(t)}
+                          className={`min-h-9 rounded-xl px-3.5 text-xs font-semibold transition ${
+                            tab === t
+                              ? "bg-orange-500 text-white shadow-md shadow-orange-500/20"
+                              : "border border-white/10 bg-[#161925] text-slate-300 hover:bg-white/5"
+                          }`}
+                        >
+                          {t === "TODAY"
+                            ? "Today"
+                            : t === "UPCOMING"
+                              ? "Upcoming"
+                              : t === "ALL"
+                                ? `All (${activeTasks.length})`
+                                : `Completed (${completedCount})`}
+                        </button>
                       )
-                    }
-                    aria-label="Filter by priority"
-                    className="min-h-9 bg-transparent text-xs outline-none"
-                  >
-                    <option value="ALL">All Priorities</option>
-                    <option value="high">High</option>
-                    <option value="medium">Medium</option>
-                    <option value="low">Low</option>
-                  </select>
-                </div>
-              </div>
-            </div>
+                    )}
 
-            {filteredTasks.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                  No tasks match this view. Add one above or switch tabs.
-                </p>
-              </div>
-            ) : (
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                onDragEnd={handleDragEnd}
-              >
-                <SortableContext
-                  items={filteredTasks.map((t) => t.id)}
-                  strategy={verticalListSortingStrategy}
-                >
-                  <div className="space-y-2.5">
-                    {filteredTasks.map((task, idx) => (
-                      <SortableTaskRow
-                        key={task.id}
-                        task={task}
-                        todayISO={todayISO}
-                        isExpanded={Boolean(expandedIds[task.id])}
-                        bulkMode={bulkMode}
-                        isSelected={Boolean(selectedIds[task.id])}
-                        canReorder={canReorder}
-                        isFirst={idx === 0}
-                        isLast={idx === filteredTasks.length - 1}
-                        onToggleSelect={(id) =>
-                          setSelectedIds((prev) => ({
-                            ...prev,
-                            [id]: !prev[id],
-                          }))
+                    {completedCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleClearCompleted}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[#161925] px-3 text-xs font-medium text-slate-400 hover:text-orange-400"
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                        Archive Completed
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 sm:w-44">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                      <input
+                        ref={searchInputRef}
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search (/..."
+                        className="min-h-9 w-full rounded-xl border border-white/10 bg-[#161925] pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-orange-500"
+                      />
+                    </div>
+
+                    <div className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#161925] px-2">
+                      <FolderKanban className="h-3.5 w-3.5 text-slate-400" />
+                      <select
+                        value={projectFilter}
+                        onChange={(e) => setProjectFilter(e.target.value)}
+                        aria-label="Filter by project"
+                        className="min-h-9 bg-transparent text-xs text-slate-200 outline-none"
+                      >
+                        <option value="ALL" className="bg-[#161925]">
+                          All Projects
+                        </option>
+                        {projects.map((p) => (
+                          <option key={p} value={p} className="bg-[#161925]">
+                            #{p}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#161925] px-2">
+                      <Filter className="h-3.5 w-3.5 text-slate-400" />
+                      <select
+                        value={priorityFilter}
+                        onChange={(e) =>
+                          setPriorityFilter(
+                            e.target.value as "ALL" | PriorityOption
+                          )
                         }
-                        onToggleExpand={(id) =>
-                          setExpandedIds((prev) => ({
-                            ...prev,
-                            [id]: !prev[id],
-                          }))
+                        aria-label="Filter by priority"
+                        className="min-h-9 bg-transparent text-xs text-slate-200 outline-none"
+                      >
+                        <option value="ALL" className="bg-[#161925]">
+                          All Priorities
+                        </option>
+                        <option value="high" className="bg-[#161925]">
+                          High
+                        </option>
+                        <option value="medium" className="bg-[#161925]">
+                          Medium
+                        </option>
+                        <option value="low" className="bg-[#161925]">
+                          Low
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {filteredTasks.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-white/15 bg-[#161925]/50 p-10 text-center">
+                    <p className="text-sm font-medium text-slate-400">
+                      No tasks match this view. Add one above or switch tabs.
+                    </p>
+                  </div>
+                ) : (
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={handleDragEnd}
+                  >
+                    <SortableContext
+                      items={filteredTasks.map((t) => t.id)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      <div className="space-y-2.5">
+                        {filteredTasks.map((task, idx) => (
+                          <SortableTaskRow
+                            key={task.id}
+                            task={task}
+                            todayISO={todayISO}
+                            isExpanded={Boolean(expandedIds[task.id])}
+                            bulkMode={bulkMode}
+                            isSelected={Boolean(selectedIds[task.id])}
+                            canReorder={canReorder}
+                            isFirst={idx === 0}
+                            isLast={idx === filteredTasks.length - 1}
+                            onToggleSelect={(id) =>
+                              setSelectedIds((prev) => ({
+                                ...prev,
+                                [id]: !prev[id],
+                              }))
+                            }
+                            onToggleExpand={(id) =>
+                              setExpandedIds((prev) => ({
+                                ...prev,
+                                [id]: !prev[id],
+                              }))
+                            }
+                            onToggleComplete={handleToggleComplete}
+                            onArchive={handleArchiveTask}
+                            onRestore={handleRestoreTask}
+                            onDelete={handleDeleteTask}
+                            onDuplicate={handleDuplicate}
+                            onUpdateField={handleUpdateField}
+                            onMoveByOffset={handleMoveByOffset}
+                            onAddSubtask={(taskId, title) => {
+                              if (isGuest) {
+                                guestStore.addSubtask(taskId, title);
+                                return;
+                              }
+                              startTransition(async () => {
+                                const res = await addSubtask(taskId, title);
+                                if (res && "error" in res && res.error)
+                                  showError(res.error);
+                              });
+                            }}
+                            onToggleSubtask={(taskId, subId, next) => {
+                              if (isGuest) {
+                                guestStore.toggleSubtask(taskId, subId, next);
+                                return;
+                              }
+                              startTransition(async () => {
+                                const res = await toggleSubtask(subId, next);
+                                if (res && "error" in res && res.error)
+                                  showError(res.error);
+                              });
+                            }}
+                            onDeleteSubtask={(taskId, subId) => {
+                              if (isGuest) {
+                                guestStore.deleteSubtask(taskId, subId);
+                                return;
+                              }
+                              startTransition(async () => {
+                                const res = await deleteSubtask(subId);
+                                if (res && "error" in res && res.error)
+                                  showError(res.error);
+                              });
+                            }}
+                            onPromoteSubtask={(taskId, subId, pushNext) => {
+                              if (isGuest) {
+                                guestStore.promoteSubtask(
+                                  taskId,
+                                  subId,
+                                  pushNext,
+                                  todayISO
+                                );
+                                return;
+                              }
+                              startTransition(async () => {
+                                const res = await promoteSubtask(
+                                  subId,
+                                  pushNext,
+                                  todayISO
+                                );
+                                if (res && "error" in res && res.error)
+                                  showError(res.error);
+                              });
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </SortableContext>
+                  </DndContext>
+                )}
+              </>
+            )}
+
+            {viewMode === "PLAN" && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-white/10 bg-[#161925] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-bold text-white">
+                        Plan My Day
+                      </h2>
+                      <p className="text-xs text-slate-400">
+                        Pick tasks for today and compare against your available
+                        hours.
+                      </p>
+                    </div>
+                    <label className="flex items-center gap-2 text-xs font-medium text-slate-300">
+                      Available hours:
+                      <input
+                        type="number"
+                        min={0.5}
+                        max={16}
+                        step={0.5}
+                        value={availableHours}
+                        onChange={(e) =>
+                          setAvailableHours(
+                            Math.max(0.5, Number(e.target.value) || 4)
+                          )
                         }
-                        onToggleComplete={handleToggleComplete}
-                        onArchive={handleArchiveTask}
-                        onRestore={handleRestoreTask}
-                        onDelete={handleDeleteTask}
-                        onDuplicate={handleDuplicate}
-                        onUpdateField={handleUpdateField}
-                        onMoveByOffset={handleMoveByOffset}
-                        onAddSubtask={(taskId, title) => {
-                          if (isGuest) {
-                            guestStore.addSubtask(taskId, title);
-                            return;
-                          }
-                          startTransition(async () => {
-                            const res = await addSubtask(taskId, title);
-                            if (res && "error" in res && res.error)
-                              showError(res.error);
-                          });
-                        }}
-                        onToggleSubtask={(taskId, subId, next) => {
-                          if (isGuest) {
-                            guestStore.toggleSubtask(taskId, subId, next);
-                            return;
-                          }
-                          startTransition(async () => {
-                            const res = await toggleSubtask(subId, next);
-                            if (res && "error" in res && res.error)
-                              showError(res.error);
-                          });
-                        }}
-                        onDeleteSubtask={(taskId, subId) => {
-                          if (isGuest) {
-                            guestStore.deleteSubtask(taskId, subId);
-                            return;
-                          }
-                          startTransition(async () => {
-                            const res = await deleteSubtask(subId);
-                            if (res && "error" in res && res.error)
-                              showError(res.error);
-                          });
-                        }}
-                        onPromoteSubtask={(taskId, subId, pushNext) => {
-                          if (isGuest) {
-                            guestStore.promoteSubtask(
-                              taskId,
-                              subId,
-                              pushNext,
-                              todayISO
-                            );
-                            return;
-                          }
-                          startTransition(async () => {
-                            const res = await promoteSubtask(
-                              subId,
-                              pushNext,
-                              todayISO
-                            );
-                            if (res && "error" in res && res.error)
-                              showError(res.error);
-                          });
+                        className="w-20 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 py-1 text-sm text-white"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs font-semibold">
+                      <span className="text-slate-200">
+                        Planned: {formatDurationShort(plannedTotalMinutes * 60)}{" "}
+                        ({plannedTasks.length} tasks)
+                      </span>
+                      <span
+                        className={
+                          plannedTotalMinutes > availableMinutes
+                            ? "text-rose-400"
+                            : "text-orange-400"
+                        }
+                      >
+                        Capacity: {availableHours}h (
+                        {plannedTotalMinutes > availableMinutes
+                          ? `${plannedTotalMinutes - availableMinutes}m over`
+                          : `${availableMinutes - plannedTotalMinutes}m free`}
+                        )
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className={`h-full transition-all ${
+                          plannedTotalMinutes > availableMinutes
+                            ? "bg-rose-500"
+                            : "bg-orange-500"
+                        }`}
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.round(
+                              (plannedTotalMinutes /
+                                Math.max(1, availableMinutes)) *
+                                100
+                            )
+                          )}%`,
                         }}
                       />
-                    ))}
+                    </div>
                   </div>
-                </SortableContext>
-              </DndContext>
+                </div>
+
+                <div className="space-y-2">
+                  {activeTasks
+                    .filter((t) => !t.completed)
+                    .map((t) => {
+                      const checked = Boolean(plannedIds[t.id]);
+                      return (
+                        <div
+                          key={t.id}
+                          onClick={() =>
+                            setPlannedIds((prev) => ({
+                              ...prev,
+                              [t.id]: !prev[t.id],
+                            }))
+                          }
+                          className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3.5 transition ${
+                            checked
+                              ? "border-orange-500 bg-orange-500/10"
+                              : "border-white/10 bg-[#161925]"
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            {checked ? (
+                              <CheckSquare className="h-5 w-5 shrink-0 text-orange-400" />
+                            ) : (
+                              <Square className="h-5 w-5 shrink-0 text-slate-500" />
+                            )}
+                            <span className="truncate text-sm font-medium text-slate-100">
+                              {t.title}
+                            </span>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-white/5 px-2.5 py-0.5 text-xs font-medium text-slate-300">
+                            {t.estimatedMinutes}m
+                          </span>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
             )}
-          </>
-        )}
 
-        {viewMode === "PLAN" && (
-          <div className="space-y-4">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold">Plan My Day</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Pick tasks for today and compare against your available
-                    hours.
-                  </p>
-                </div>
-                <label className="flex items-center gap-2 text-xs font-medium">
-                  Available hours:
-                  <input
-                    type="number"
-                    min={0.5}
-                    max={16}
-                    step={0.5}
-                    value={availableHours}
-                    onChange={(e) =>
-                      setAvailableHours(
-                        Math.max(0.5, Number(e.target.value) || 4)
-                      )
-                    }
-                    className="w-20 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-2.5 py-1 text-sm"
-                  />
-                </label>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span>
-                    Planned: {formatDurationShort(plannedTotalMinutes * 60)} (
-                    {plannedTasks.length} tasks)
-                  </span>
-                  <span
-                    className={
-                      plannedTotalMinutes > availableMinutes
-                        ? "text-rose-500"
-                        : "text-emerald-500"
-                    }
-                  >
-                    Capacity: {availableHours}h (
-                    {plannedTotalMinutes > availableMinutes
-                      ? `${plannedTotalMinutes - availableMinutes}m over`
-                      : `${availableMinutes - plannedTotalMinutes}m free`}
-                    )
-                  </span>
-                </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                  <div
-                    className={`h-full transition-all ${
-                      plannedTotalMinutes > availableMinutes
-                        ? "bg-rose-500"
-                        : "bg-indigo-600"
-                    }`}
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        Math.round(
-                          (plannedTotalMinutes /
-                            Math.max(1, availableMinutes)) *
-                            100
-                        )
-                      )}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              {activeTasks
-                .filter((t) => !t.completed)
-                .map((t) => {
-                  const checked = Boolean(plannedIds[t.id]);
+            {viewMode === "CALENDAR" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-7 gap-3">
+                {sevenDays.map((dayISO, idx) => {
+                  const dayTasks = activeTasks.filter(
+                    (t) => !t.completed && t.dueDate === dayISO
+                  );
                   return (
                     <div
-                      key={t.id}
-                      onClick={() =>
-                        setPlannedIds((prev) => ({
-                          ...prev,
-                          [t.id]: !prev[t.id],
-                        }))
-                      }
-                      className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3.5 transition ${
-                        checked
-                          ? "border-indigo-500 bg-indigo-500/10"
-                          : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+                      key={dayISO}
+                      className={`rounded-2xl border p-3 space-y-2 ${
+                        idx === 0
+                          ? "border-orange-500/50 bg-orange-500/5"
+                          : "border-white/10 bg-[#161925]"
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {checked ? (
-                          <CheckSquare className="h-5 w-5 shrink-0 text-indigo-500" />
-                        ) : (
-                          <Square className="h-5 w-5 shrink-0 text-slate-400" />
-                        )}
-                        <span className="truncate text-sm font-medium">
-                          {t.title}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-white">
+                          {idx === 0
+                            ? "Today"
+                            : idx === 1
+                              ? "Tomorrow"
+                              : dayISO.slice(5)}
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {dayTasks.length}
                         </span>
                       </div>
-                      <span className="shrink-0 rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-medium">
-                        {t.estimatedMinutes}m
-                      </span>
+                      <div className="space-y-1.5">
+                        {dayTasks.length === 0 ? (
+                          <p className="text-[11px] text-slate-500">No tasks</p>
+                        ) : (
+                          dayTasks.map((t) => (
+                            <div
+                              key={t.id}
+                              className="rounded-xl border border-white/10 bg-[#0d0f17]/70 p-2 text-xs space-y-1"
+                            >
+                              <div className="font-medium leading-snug text-slate-200">
+                                {t.title}
+                              </div>
+                              <div className="flex items-center justify-between text-[10px] text-slate-400">
+                                <span>{t.estimatedMinutes}m</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleUpdateField(t.id, {
+                                      dueDate: addDaysISO(dayISO, 1),
+                                    })
+                                  }
+                                  className="text-orange-400 hover:underline"
+                                >
+                                  +1d
+                                </button>
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
                     </div>
                   );
                 })}
-            </div>
-          </div>
-        )}
+              </div>
+            )}
 
-        {viewMode === "CALENDAR" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
-            {sevenDays.map((dayISO, idx) => {
-              const dayTasks = activeTasks.filter(
-                (t) => !t.completed && t.dueDate === dayISO
-              );
-              return (
-                <div
-                  key={dayISO}
-                  className={`rounded-2xl border p-3 space-y-2 ${
-                    idx === 0
-                      ? "border-indigo-500/50 bg-indigo-500/5"
-                      : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold">
-                      {idx === 0
-                        ? "Today"
-                        : idx === 1
-                          ? "Tomorrow"
-                          : dayISO.slice(5)}
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      {dayTasks.length}
-                    </span>
-                  </div>
-                  <div className="space-y-1.5">
-                    {dayTasks.length === 0 ? (
-                      <p className="text-[11px] text-slate-400">No tasks</p>
+            {viewMode === "MATRIX" && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[
+                  {
+                    title: "Do First (Urgent & Important)",
+                    accent: "border-rose-500/40 bg-rose-500/5",
+                    items: eisenhower.doFirst,
+                  },
+                  {
+                    title: "Schedule (Important, Not Urgent)",
+                    accent: "border-orange-500/40 bg-orange-500/5",
+                    items: eisenhower.schedule,
+                  },
+                  {
+                    title: "Delegate (Urgent, Lower Priority)",
+                    accent: "border-amber-500/40 bg-amber-500/5",
+                    items: eisenhower.delegate,
+                  },
+                  {
+                    title: "Eliminate / Later (Neither)",
+                    accent: "border-white/10 bg-[#161925]",
+                    items: eisenhower.eliminate,
+                  },
+                ].map((quad) => (
+                  <div
+                    key={quad.title}
+                    className={`rounded-2xl border p-4 space-y-2.5 ${quad.accent}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-white">
+                        {quad.title}
+                      </h3>
+                      <span className="text-xs text-slate-400">
+                        {quad.items.length}
+                      </span>
+                    </div>
+                    {quad.items.length === 0 ? (
+                      <p className="text-xs text-slate-500">Empty quadrant</p>
                     ) : (
-                      dayTasks.map((t) => (
-                        <div
-                          key={t.id}
-                          className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-2 text-xs space-y-1"
-                        >
-                          <div className="font-medium leading-snug">
-                            {t.title}
-                          </div>
-                          <div className="flex items-center justify-between text-[10px] text-slate-400">
-                            <span>{t.estimatedMinutes}m</span>
+                      <div className="space-y-1.5">
+                        {quad.items.map((t) => (
+                          <div
+                            key={t.id}
+                            className="flex items-center justify-between gap-2 rounded-xl bg-[#0d0f17]/80 border border-white/5 px-3 py-2 text-xs"
+                          >
                             <button
                               type="button"
-                              onClick={() =>
-                                handleUpdateField(t.id, {
-                                  dueDate: addDaysISO(dayISO, 1),
-                                })
-                              }
-                              className="text-indigo-500 hover:underline"
+                              onClick={() => handleToggleComplete(t)}
+                              className="truncate text-left font-medium text-slate-200 hover:text-orange-400"
                             >
-                              +1d
+                              {t.title}
                             </button>
+                            <Link
+                              href={`/focus/${t.id}`}
+                              className="shrink-0 text-orange-400 hover:underline"
+                            >
+                              Focus
+                            </Link>
                           </div>
-                        </div>
-                      ))
+                        ))}
+                      </div>
                     )}
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                ))}
+              </div>
+            )}
 
-        {viewMode === "MATRIX" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {[
-              {
-                title: "Do First (Urgent & Important)",
-                accent: "border-rose-500/40 bg-rose-500/5",
-                items: eisenhower.doFirst,
-              },
-              {
-                title: "Schedule (Important, Not Urgent)",
-                accent: "border-indigo-500/40 bg-indigo-500/5",
-                items: eisenhower.schedule,
-              },
-              {
-                title: "Delegate (Urgent, Lower Priority)",
-                accent: "border-amber-500/40 bg-amber-500/5",
-                items: eisenhower.delegate,
-              },
-              {
-                title: "Eliminate / Later (Neither)",
-                accent: "border-slate-300 dark:border-slate-700",
-                items: eisenhower.eliminate,
-              },
-            ].map((quad) => (
-              <div
-                key={quad.title}
-                className={`rounded-2xl border p-4 space-y-2.5 ${quad.accent}`}
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold">{quad.title}</h3>
-                  <span className="text-xs text-slate-400">
-                    {quad.items.length}
-                  </span>
-                </div>
-                {quad.items.length === 0 ? (
-                  <p className="text-xs text-slate-400">Empty quadrant</p>
+            {viewMode === "ARCHIVE" && (
+              <div className="space-y-2.5">
+                {archivedTasks.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-white/15 bg-[#161925]/50 p-10 text-center">
+                    <p className="text-sm text-slate-400">Archive is empty.</p>
+                  </div>
                 ) : (
-                  <div className="space-y-1.5">
-                    {quad.items.map((t) => (
-                      <div
-                        key={t.id}
-                        className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-slate-900 px-3 py-2 text-xs shadow-xs"
-                      >
+                  archivedTasks.map((task) => (
+                    <div
+                      key={task.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#161925] p-4"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium text-slate-400 line-through">
+                          {task.title}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          {task.project ? `#${task.project} · ` : ""}
+                          {task.priority}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => handleToggleComplete(t)}
-                          className="truncate text-left font-medium hover:text-indigo-500"
+                          onClick={() => handleRestoreTask(task)}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-emerald-500/15 px-3 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25"
                         >
-                          {t.title}
+                          <ArchiveRestore className="h-3.5 w-3.5" />
+                          Restore
                         </button>
-                        <Link
-                          href={`/focus/${t.id}`}
-                          className="shrink-0 text-indigo-500 hover:underline"
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTask(task)}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-rose-500/15 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/25"
                         >
-                          Focus
-                        </Link>
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </button>
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))
                 )}
               </div>
-            ))}
-          </div>
-        )}
-
-        {viewMode === "ARCHIVE" && (
-          <div className="space-y-2.5">
-            {archivedTasks.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Archive is empty.
-                </p>
-              </div>
-            ) : (
-              archivedTasks.map((task) => (
-                <div
-                  key={task.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-slate-500 line-through">
-                      {task.title}
-                    </div>
-                    <div className="mt-1 text-xs text-slate-400">
-                      {task.project ? `#${task.project} · ` : ""}
-                      {task.priority}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleRestoreTask(task)}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
-                    >
-                      <ArchiveRestore className="h-3.5 w-3.5" />
-                      Restore
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteTask(task)}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-rose-500/10 px-3 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/20"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              ))
             )}
           </div>
-        )}
+
+          {/* Daily Focus Goal Side Card */}
+          <aside className="rounded-2xl border border-white/10 bg-[#161925] p-4 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-medium text-slate-400">
+                  Daily Focus Goal
+                </div>
+                <div className="mt-1 text-xl font-bold text-white">
+                  {todayFocusMinutes}/{todayGoalMinutes}m
+                </div>
+              </div>
+              <svg className="h-12 w-12 -rotate-90" viewBox="0 0 48 48">
+                <circle
+                  cx="24"
+                  cy="24"
+                  r="19"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.08)"
+                  strokeWidth="4"
+                />
+                <circle
+                  cx="24"
+                  cy="24"
+                  r="19"
+                  fill="none"
+                  stroke="#f97316"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeDasharray={2 * Math.PI * 19}
+                  strokeDashoffset={
+                    2 * Math.PI * 19 * (1 - todayGoalPct / 100)
+                  }
+                />
+              </svg>
+            </div>
+
+            <div className="border-t border-white/10 pt-3 space-y-1.5">
+              <div className="text-xs font-semibold text-white">
+                Today&apos;s Summary
+              </div>
+              <div className="flex justify-between text-xs text-slate-400">
+                <span>Open tasks</span>
+                <span className="font-semibold text-slate-200">{openCount}</span>
+              </div>
+              <div className="flex justify-between text-xs text-slate-400">
+                <span>Completed</span>
+                <span className="font-semibold text-emerald-400">
+                  {completedCount}
+                </span>
+              </div>
+            </div>
+          </aside>
+        </div>
       </div>
 
       <button
         type="button"
         onClick={() => setShowMobileAdd(true)}
         aria-label="Quick add task"
-        className="fixed bottom-6 right-6 z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 sm:hidden"
+        className="fixed bottom-6 right-6 z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-orange-500 text-white shadow-lg shadow-orange-500/30 sm:hidden"
       >
         <Plus className="h-6 w-6" />
       </button>
 
       {showMobileAdd && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/50 p-4 sm:hidden">
+        <div className="fixed inset-0 z-50 flex items-end bg-black/70 p-4 sm:hidden">
           <form
             onSubmit={handleQuickAdd}
-            className="w-full rounded-3xl bg-white dark:bg-slate-900 p-4 space-y-3"
+            className="w-full rounded-3xl border border-white/10 bg-[#161925] p-4 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold">New Task</span>
+              <span className="text-sm font-bold text-white">New Task</span>
               <button
                 type="button"
                 onClick={() => setShowMobileAdd(false)}
-                className="p-1"
+                className="p-1 text-slate-400"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2325,11 +2374,11 @@ export default function TaskBoard({
               value={quickText}
               onChange={(e) => setQuickText(e.target.value)}
               placeholder='e.g. "Study math #school !high tomorrow 30m"'
-              className="min-h-11 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 text-sm"
+              className="min-h-11 w-full rounded-xl border border-white/10 bg-[#0d0f17] px-3 text-sm text-white"
             />
             <button
               type="submit"
-              className="min-h-11 w-full rounded-xl bg-indigo-600 text-sm font-semibold text-white"
+              className="min-h-11 w-full rounded-xl bg-orange-500 text-sm font-semibold text-white"
             >
               Add Task
             </button>
@@ -2340,13 +2389,13 @@ export default function TaskBoard({
       {showCommandPalette && (
         <div
           onClick={() => setShowCommandPalette(false)}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-20"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-4 pt-20"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-2xl space-y-3"
+            className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#161925] p-4 shadow-2xl space-y-3"
           >
-            <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+            <div className="flex items-center gap-2 border-b border-white/10 pb-2">
               <Search className="h-4 w-4 text-slate-400" />
               <input
                 type="text"
@@ -2354,12 +2403,12 @@ export default function TaskBoard({
                 value={commandQuery}
                 onChange={(e) => setCommandQuery(e.target.value)}
                 placeholder="Search tasks or run a command..."
-                className="w-full bg-transparent text-sm outline-none"
+                className="w-full bg-transparent text-sm text-white outline-none"
               />
               <button
                 type="button"
                 onClick={() => setShowCommandPalette(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/5"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2372,7 +2421,7 @@ export default function TaskBoard({
                   setViewMode("PLAN");
                   setShowCommandPalette(false);
                 }}
-                className="rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 hover:bg-indigo-500/20"
+                className="rounded-xl bg-white/5 px-2.5 py-1.5 text-slate-200 hover:bg-orange-500/20 hover:text-orange-300"
               >
                 Plan My Day
               </button>
@@ -2382,7 +2431,7 @@ export default function TaskBoard({
                   setViewMode("CALENDAR");
                   setShowCommandPalette(false);
                 }}
-                className="rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 hover:bg-indigo-500/20"
+                className="rounded-xl bg-white/5 px-2.5 py-1.5 text-slate-200 hover:bg-orange-500/20 hover:text-orange-300"
               >
                 7-Day Calendar
               </button>
@@ -2392,19 +2441,19 @@ export default function TaskBoard({
                   setViewMode("MATRIX");
                   setShowCommandPalette(false);
                 }}
-                className="rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 hover:bg-indigo-500/20"
+                className="rounded-xl bg-white/5 px-2.5 py-1.5 text-slate-200 hover:bg-orange-500/20 hover:text-orange-300"
               >
                 Eisenhower Matrix
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  cycleTheme();
+                  setViewMode("ARCHIVE");
                   setShowCommandPalette(false);
                 }}
-                className="rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 hover:bg-indigo-500/20"
+                className="rounded-xl bg-white/5 px-2.5 py-1.5 text-slate-200 hover:bg-orange-500/20 hover:text-orange-300"
               >
-                Cycle Theme
+                Archive
               </button>
             </div>
 
@@ -2414,10 +2463,10 @@ export default function TaskBoard({
                   key={t.id}
                   href={`/focus/${t.id}`}
                   onClick={() => setShowCommandPalette(false)}
-                  className="flex items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-slate-200 hover:bg-white/5"
                 >
                   <span className="truncate">{t.title}</span>
-                  <span className="text-xs text-indigo-500">Focus →</span>
+                  <span className="text-xs text-orange-400">Focus →</span>
                 </Link>
               ))}
             </div>
@@ -2428,44 +2477,46 @@ export default function TaskBoard({
       {showShortcuts && (
         <div
           onClick={() => setShowShortcuts(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-3"
+            className="w-full max-w-md rounded-2xl border border-white/10 bg-[#161925] p-5 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold">Keyboard Shortcuts</h2>
+              <h2 className="text-base font-bold text-white">
+                Keyboard Shortcuts
+              </h2>
               <button
                 type="button"
                 onClick={() => setShowShortcuts(false)}
-                className="p-1"
+                className="p-1 text-slate-400"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <ul className="space-y-2 text-sm">
+            <ul className="space-y-2 text-sm text-slate-300">
               <li className="flex justify-between">
                 <span>Command Palette</span>
-                <kbd className="rounded bg-slate-200 dark:bg-slate-800 px-2 py-0.5 text-xs">
+                <kbd className="rounded bg-white/10 px-2 py-0.5 text-xs">
                   Ctrl + K
                 </kbd>
               </li>
               <li className="flex justify-between">
                 <span>Focus Quick Add</span>
-                <kbd className="rounded bg-slate-200 dark:bg-slate-800 px-2 py-0.5 text-xs">
+                <kbd className="rounded bg-white/10 px-2 py-0.5 text-xs">
                   N
                 </kbd>
               </li>
               <li className="flex justify-between">
                 <span>Search Tasks</span>
-                <kbd className="rounded bg-slate-200 dark:bg-slate-800 px-2 py-0.5 text-xs">
+                <kbd className="rounded bg-white/10 px-2 py-0.5 text-xs">
                   /
                 </kbd>
               </li>
               <li className="flex justify-between">
                 <span>Toggle Shortcuts</span>
-                <kbd className="rounded bg-slate-200 dark:bg-slate-800 px-2 py-0.5 text-xs">
+                <kbd className="rounded bg-white/10 px-2 py-0.5 text-xs">
                   ?
                 </kbd>
               </li>
@@ -2481,10 +2532,10 @@ export default function TaskBoard({
       )}
 
       {showSignOutModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-sm rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
-            <h2 className="text-base font-bold">Sign Out</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#161925] p-5 space-y-4">
+            <h2 className="text-base font-bold text-white">Sign Out</h2>
+            <p className="text-xs text-slate-400">
               Your account tasks stay safely saved in PostgreSQL. Would you also
               like to clear any local browser guest data?
             </p>
@@ -2497,7 +2548,7 @@ export default function TaskBoard({
                     await logoutUser();
                   });
                 }}
-                className="min-h-10 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-500"
+                className="min-h-10 rounded-xl bg-orange-500 text-xs font-semibold text-white hover:bg-orange-400"
               >
                 Sign Out (Keep Browser Data)
               </button>
@@ -2517,7 +2568,7 @@ export default function TaskBoard({
               <button
                 type="button"
                 onClick={() => setShowSignOutModal(false)}
-                className="min-h-10 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium"
+                className="min-h-10 rounded-xl border border-white/10 text-xs font-medium text-slate-300"
               >
                 Cancel
               </button>
@@ -2539,12 +2590,12 @@ export default function TaskBoard({
       )}
 
       {undoToast && (
-        <div className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-2xl bg-slate-900 dark:bg-slate-800 px-4 py-2.5 text-xs font-medium text-white shadow-xl border border-slate-700">
+        <div className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-white/10 bg-[#161925] px-4 py-2.5 text-xs font-medium text-white shadow-xl">
           <span>{undoToast.message}</span>
           <button
             type="button"
             onClick={undoToast.onUndo}
-            className="inline-flex items-center gap-1 font-bold text-indigo-400 hover:text-indigo-300"
+            className="inline-flex items-center gap-1 font-bold text-orange-400 hover:text-orange-300"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Undo
