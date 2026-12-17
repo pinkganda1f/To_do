@@ -1,5 +1,6 @@
 "use server";
 
+import { nextRecurrenceDueDate } from "@/lib/helpers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -272,12 +273,11 @@ export async function toggleTask(
     !existing.recurringSpawned;
 
   if (shouldSpawnNext) {
-    const baseDate =
-      existing.dueDate && existing.dueDate > safeToday
-        ? existing.dueDate
-        : safeToday;
-    const offsetDays = existing.recurrence === "weekly" ? 7 : 1;
-    const nextDue = addDaysISO(baseDate, offsetDays);
+    const nextDue = nextRecurrenceDueDate(
+      existing.dueDate,
+      existing.recurrence === "weekly" ? "weekly" : "daily",
+      safeToday
+    );
 
     await prisma.$transaction([
       prisma.task.update({

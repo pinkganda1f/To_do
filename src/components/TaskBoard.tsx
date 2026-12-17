@@ -1,5 +1,6 @@
 "use client";
 
+import { escapeCsvCell } from "@/lib/helpers";
 import React, {
   useCallback,
   useEffect,
@@ -1338,11 +1339,6 @@ export default function TaskBoard({
     });
   };
 
-  const escapeCsvCell = (value: string | number | null | undefined): string => {
-    const raw = String(value ?? "");
-    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-    return `"${safe.replace(/"/g, '""')}"`;
-  };
 
   const handleExportCSV = () => {
     const headers = [

@@ -47,4 +47,4 @@ next-env.d.ts
 .windsurf/
 .agents/
 skills-lock.json
-AGENTS.md
+AGENTS.md!.env.example
