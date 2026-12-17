@@ -32,33 +32,43 @@ Use every feature immediately in **Guest Mode** (`localStorage`), or sign in to 
 
 ## Local Setup
 
-1. **Clone the repository and enter the app directory:**
+1. **Clone the repository and enter the project directory:**
    ```bash
    git clone https://github.com/pinkganda1f/To_do.git
-   cd To_do/my-todo-app
-   ```
+   cd To_do
+
+```
 
 2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+```bash
+npm install
+
+```
+
 
 3. **Configure environment variables:**
-   Copy `.env.example` to `.env` inside `my-todo-app/` and fill in your credentials:
-   ```bash
-   cp .env.example .env
-   ```
+Copy `.env.example` to `.env` inside the project root and fill in your credentials:
+```bash
+cp .env.example .env
 
-4. **Push the Prisma schema and generate the client:**
-   ```bash
-   npx prisma db push && npx prisma generate
-   ```
+```
+
+
+4. **Apply database migrations and generate the Prisma client:**
+```bash
+npx prisma migrate deploy && npx prisma generate
+
+```
+
 
 5. **Start the development server:**
-   ```bash
-   npm run dev
-   ```
-   Open [http://localhost:3000](http://localhost:3000).
+```bash
+npm run dev
+
+```
+
+
+Open [http://localhost:3000](http://localhost:3000).
 
 ## Verification & Scripts
 
@@ -70,17 +80,36 @@ npm run lint
 npx tsc --noEmit
 
 # Unit tests
-node --test src/lib/parse.test.ts
+npm test
 
 # Production build
 npm run build
 
 # Open Prisma Studio (DB GUI)
 npx prisma studio
+
 ```
 
 ## Deploying to Vercel
 
-1. Import this repository in Vercel and set **Root Directory** to `my-todo-app`.
+1. Import this repository in Vercel (leave **Root Directory** empty / repo root).
 2. Add `DATABASE_URL` and `AUTH_SECRET` in **Project Settings → Environment Variables**.
-3. Deploy (`package.json` includes `"postinstall": "prisma generate"`).
+3. Run database migrations against your production Postgres database before your first deploy (and after future schema changes):
+```bash
+npx prisma migrate deploy
+
+```
+
+
+4. Deploy (`package.json` includes `"postinstall": "prisma generate"`).
+
+```
+
+Then commit and push:
+
+```bash
+git add .gitignore README.md
+git commit -m "Fix .gitignore newline and update README setup/deploy steps"
+git push origin main
+
+```
