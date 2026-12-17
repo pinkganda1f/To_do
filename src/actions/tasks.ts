@@ -605,8 +605,13 @@ export async function importTasks(rawTasks: GuestTask[]) {
 
   const existing = await prisma.task.findMany({
     where: { userId: user.id },
-    select: { title: true, createdAt: true },
+    select: { clientId: true, title: true, createdAt: true },
   });
+  const existingClientIds = new Set(
+    existing
+      .map((t) => t.clientId)
+      .filter((cid): cid is string => typeof cid === "string" && cid.length > 0)
+  );
   const existingKeys = new Set(
     existing.map((t) => `${t.title}::${t.createdAt.toISOString()}`)
   );
@@ -619,12 +624,24 @@ export async function importTasks(rawTasks: GuestTask[]) {
       typeof item?.title === "string" ? item.title.trim().slice(0, 300) : "";
     if (!cleanTitle) continue;
 
+    const rawClientId =
+      typeof item.clientId === "string" && item.clientId.trim()
+        ? item.clientId.trim()
+        : typeof item.id === "string" && item.id.trim()
+          ? item.id.trim()
+          : null;
+    const clientId = rawClientId ? rawClientId.slice(0, 120) : null;
+
+    if (clientId && existingClientIds.has(clientId)) continue;
+
     const createdDate = item.createdAt ? new Date(item.createdAt) : new Date();
     const validCreated = Number.isNaN(createdDate.getTime())
       ? new Date()
       : createdDate;
     const dedupKey = `${cleanTitle}::${validCreated.toISOString()}`;
-    if (existingKeys.has(dedupKey)) continue;
+    if (!clientId && existingKeys.has(dedupKey)) continue;
+
+    if (clientId) existingClientIds.add(clientId);
     existingKeys.add(dedupKey);
 
     const priorityParsed = prioritySchema.safeParse(item.priority);
@@ -685,6 +702,7 @@ export async function importTasks(rawTasks: GuestTask[]) {
     await prisma.task.create({
       data: {
         userId: user.id,
+        clientId,
         title: cleanTitle,
         notes:
           typeof item.notes === "string" ? item.notes.slice(0, 20000) : "",

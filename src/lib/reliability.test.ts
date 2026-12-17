@@ -2,26 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
 
-const parseUrl = new URL("./parse.ts", import.meta.url).href;
+const helpersUrl = new URL("./helpers.ts", import.meta.url).href;
 const loggerUrl = new URL("./logger.ts", import.meta.url).href;
 
-function escapeCsvCell(value: string | number | null | undefined): string {
-  const raw = String(value ?? "");
-  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
+test("escapeCsvCell neutralizes formula injection prefixes and quotes text", async () => {
+  const { escapeCsvCell } = (await import(
+    helpersUrl
+  )) as typeof import("./helpers");
 
-function nextRecurrenceDueDate(
-  dueDate: string | null,
-  recurrence: "daily" | "weekly",
-  today: string,
-  addDaysISO: (iso: string, days: number) => string
-): string {
-  const base = dueDate && dueDate > today ? dueDate : today;
-  return addDaysISO(base, recurrence === "weekly" ? 7 : 1);
-}
-
-test("escapeCsvCell neutralizes formula injection prefixes and quotes text", () => {
   assert.equal(escapeCsvCell('=cmd|"/c calc"!A0'), '"\'=cmd|""/c calc""!A0"');
   assert.equal(escapeCsvCell("+1+1"), '"\'+1+1"');
   assert.equal(escapeCsvCell("-10"), '"\'-10"');
@@ -30,22 +18,21 @@ test("escapeCsvCell neutralizes formula injection prefixes and quotes text", () 
   assert.equal(escapeCsvCell(null), '""');
 });
 
-test("recurrence math anchors overdue tasks to today and future tasks to dueDate", async () => {
-  const { addDaysISO } = (await import(parseUrl)) as typeof import("./parse");
+test("nextRecurrenceDueDate anchors overdue tasks to today and future tasks to dueDate", async () => {
+  const { nextRecurrenceDueDate } = (await import(
+    helpersUrl
+  )) as typeof import("./helpers");
 
-  // Overdue daily task spawns for tomorrow relative to today
   assert.equal(
-    nextRecurrenceDueDate("2026-12-01", "daily", "2026-12-17", addDaysISO),
+    nextRecurrenceDueDate("2026-12-01", "daily", "2026-12-17"),
     "2026-12-18"
   );
-  // Future daily task spawns relative to its future dueDate
   assert.equal(
-    nextRecurrenceDueDate("2026-12-20", "daily", "2026-12-17", addDaysISO),
+    nextRecurrenceDueDate("2026-12-20", "daily", "2026-12-17"),
     "2026-12-21"
   );
-  // Weekly task adds 7 days crossing year boundary
   assert.equal(
-    nextRecurrenceDueDate("2026-12-28", "weekly", "2026-12-17", addDaysISO),
+    nextRecurrenceDueDate("2026-12-28", "weekly", "2026-12-17"),
     "2027-01-04"
   );
 });
