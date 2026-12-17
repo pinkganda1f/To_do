@@ -9,7 +9,9 @@ import { clearSessionCookie, setSessionCookie } from "@/lib/auth";
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 10;
-
+// Pre-computed bcrypt hash used when an email isn't found so response timing matches wrong passwords
+const DUMMY_PASSWORD_HASH =
+  "$2b$10$CwTycUXWue0Thq9StjUM0uJ8l4a8J8r6fP6yE0xK8N5j9x2fY3bKe";
 const registerSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(80, "Name is too long."),
   email: z.string().trim().toLowerCase().email("Enter a valid email.").max(120),
@@ -138,6 +140,7 @@ export async function loginUser(email: string, password: string) {
     select: { id: true, passwordHash: true },
   });
   if (!user) {
+    await bcrypt.compare(rawPassword, DUMMY_PASSWORD_HASH);
     await recordAttempts(keys);
     return { error: "Invalid email or password." };
   }
