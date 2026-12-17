@@ -1,10 +1,54 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { addDaysISO, toLocalISODate, type ParsedTask } from "@/lib/parse";
 import type { GuestTask } from "@/store/useGuestStore";
+
+const idSchema = z.string().trim().min(1).max(100);
+const idArraySchema = z.array(idSchema).min(1).max(200);
+const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const prioritySchema = z.enum(["low", "medium", "high"]);
+const recurrenceSchema = z.enum(["none", "daily", "weekly"]);
+const focusModeSchema = z.enum([
+  "focus",
+  "shortBreak",
+  "longBreak",
+  "timer",
+  "work",
+  "break",
+]);
+const tagsSchema = z.array(z.string().trim().min(1).max(40)).max(20);
+
+const createTaskSchema = z.object({
+  title: z.string().trim().min(1, "Task title cannot be empty.").max(300),
+  priority: prioritySchema.default("medium"),
+  dueDate: isoDateSchema.nullable().default(null),
+  project: z.string().trim().max(80).nullable().default(null),
+  tags: tagsSchema.default([]),
+  recurrence: recurrenceSchema.default("none"),
+  estimatedMinutes: z.number().finite().min(1).max(600).default(25),
+});
+
+const updateTaskSchema = z.object({
+  title: z.string().trim().min(1, "Task title cannot be empty.").max(300).optional(),
+  notes: z.string().max(20000).optional(),
+  priority: prioritySchema.optional(),
+  dueDate: isoDateSchema.nullable().optional(),
+  project: z.string().trim().max(80).nullable().optional(),
+  tags: tagsSchema.optional(),
+  recurrence: recurrenceSchema.optional(),
+  estimatedMinutes: z.number().finite().min(1).max(600).optional(),
+});
+
+const saveSessionSchema = z.object({
+  taskId: idSchema,
+  mode: focusModeSchema,
+  durationSeconds: z.number().finite().min(5).max(14400),
+  note: z.string().max(1000).default(""),
+});
 
 export async function getTasks() {
   const user = await getCurrentUser();
@@ -14,7 +58,8 @@ export async function getTasks() {
     where: { userId: user.id },
     include: {
       subtasks: { orderBy: { order: "asc" } },
-      sessions: { orderBy: { createdAt: "desc" } },
+      // Cap board session history to keep payloads bounded; /stats & /focus load full history
+      sessions: { orderBy: { createdAt: "desc" }, take: 20 },
     },
     orderBy: [{ completed: "asc" }, { order: "asc" }, { createdAt: "desc" }],
   });
@@ -26,24 +71,21 @@ export async function createTask(
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
 
-  const cleanTitle = input.title.trim();
-  if (!cleanTitle) return { error: "Task title cannot be empty." };
-
-  const estimatedMinutes =
-    typeof input.estimatedMinutes === "number" && input.estimatedMinutes > 0
-      ? Math.min(600, Math.round(input.estimatedMinutes))
-      : 25;
+  const parsed = createTaskSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || "Invalid task input." };
+  }
 
   await prisma.task.create({
     data: {
       userId: user.id,
-      title: cleanTitle,
-      priority: input.priority,
-      dueDate: input.dueDate,
-      project: input.project,
-      tags: input.tags,
-      recurrence: input.recurrence,
-      estimatedMinutes,
+      title: parsed.data.title,
+      priority: parsed.data.priority,
+      dueDate: parsed.data.dueDate,
+      project: parsed.data.project || null,
+      tags: parsed.data.tags,
+      recurrence: parsed.data.recurrence,
+      estimatedMinutes: Math.round(parsed.data.estimatedMinutes),
     },
   });
 
@@ -67,41 +109,34 @@ export async function updateTask(
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
 
+  if (!idSchema.safeParse(id).success) return { error: "Invalid task ID." };
+
+  const parsed = updateTaskSchema.safeParse(data);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || "Invalid update data." };
+  }
+
   const existing = await prisma.task.findFirst({
     where: { id, userId: user.id },
   });
   if (!existing) return { error: "Task not found." };
 
-  const nextTitle =
-    typeof data.title === "string" ? data.title.trim() : existing.title;
-  if (!nextTitle) return { error: "Task title cannot be empty." };
-
-  const priority =
-    data.priority && ["low", "medium", "high"].includes(data.priority)
-      ? data.priority
-      : existing.priority;
-
-  const recurrence =
-    data.recurrence && ["none", "daily", "weekly"].includes(data.recurrence)
-      ? data.recurrence
-      : existing.recurrence;
-
-  const estimatedMinutes =
-    typeof data.estimatedMinutes === "number"
-      ? Math.min(600, Math.max(1, Math.round(data.estimatedMinutes)))
-      : existing.estimatedMinutes;
-
+  const next = parsed.data;
   await prisma.task.update({
     where: { id },
     data: {
-      title: nextTitle,
-      notes: typeof data.notes === "string" ? data.notes : existing.notes,
-      priority,
-      dueDate: data.dueDate !== undefined ? data.dueDate : existing.dueDate,
-      project: data.project !== undefined ? data.project : existing.project,
-      tags: Array.isArray(data.tags) ? data.tags : existing.tags,
-      recurrence,
-      estimatedMinutes,
+      title: next.title ?? existing.title,
+      notes: next.notes ?? existing.notes,
+      priority: next.priority ?? existing.priority,
+      dueDate: next.dueDate !== undefined ? next.dueDate : existing.dueDate,
+      project:
+        next.project !== undefined ? next.project || null : existing.project,
+      tags: next.tags ?? existing.tags,
+      recurrence: next.recurrence ?? existing.recurrence,
+      estimatedMinutes:
+        next.estimatedMinutes !== undefined
+          ? Math.round(next.estimatedMinutes)
+          : existing.estimatedMinutes,
     },
   });
 
@@ -113,10 +148,11 @@ export async function updateTask(
 export async function archiveTask(id: string, archived: boolean) {
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
+  if (!idSchema.safeParse(id).success) return { error: "Invalid task ID." };
 
   await prisma.task.updateMany({
     where: { id, userId: user.id },
-    data: { archived },
+    data: { archived: Boolean(archived) },
   });
 
   revalidatePath("/");
@@ -126,10 +162,18 @@ export async function archiveTask(id: string, archived: boolean) {
 export async function bulkCompleteTasks(ids: string[]) {
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
-  if (!Array.isArray(ids) || ids.length === 0) return { ok: true };
 
+  const parsed = idArraySchema.safeParse(ids);
+  if (!parsed.success) return { ok: true };
+
+  // Only complete open tasks with no incomplete subtasks; preserve completedAt on already-done tasks
   await prisma.task.updateMany({
-    where: { id: { in: ids }, userId: user.id },
+    where: {
+      id: { in: parsed.data },
+      userId: user.id,
+      completed: false,
+      subtasks: { none: { completed: false } },
+    },
     data: { completed: true, completedAt: new Date() },
   });
 
@@ -140,10 +184,12 @@ export async function bulkCompleteTasks(ids: string[]) {
 export async function bulkArchiveTasks(ids: string[]) {
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
-  if (!Array.isArray(ids) || ids.length === 0) return { ok: true };
+
+  const parsed = idArraySchema.safeParse(ids);
+  if (!parsed.success) return { ok: true };
 
   await prisma.task.updateMany({
-    where: { id: { in: ids }, userId: user.id },
+    where: { id: { in: parsed.data }, userId: user.id },
     data: { archived: true },
   });
 
@@ -157,11 +203,16 @@ export async function bulkRescheduleTasks(
 ) {
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
-  if (!Array.isArray(ids) || ids.length === 0) return { ok: true };
+
+  const parsedIds = idArraySchema.safeParse(ids);
+  if (!parsedIds.success) return { ok: true };
+
+  const parsedDate = isoDateSchema.nullable().safeParse(dueDate);
+  if (!parsedDate.success) return { error: "Invalid date format." };
 
   await prisma.task.updateMany({
-    where: { id: { in: ids }, userId: user.id },
-    data: { dueDate },
+    where: { id: { in: parsedIds.data }, userId: user.id },
+    data: { dueDate: parsedDate.data },
   });
 
   revalidatePath("/");
@@ -171,12 +222,12 @@ export async function bulkRescheduleTasks(
 export async function reorderTasks(orderedIds: string[]) {
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
-  if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
-    return { ok: true };
-  }
+
+  const parsed = idArraySchema.safeParse(orderedIds);
+  if (!parsed.success) return { ok: true };
 
   await prisma.$transaction(
-    orderedIds.map((id, index) =>
+    parsed.data.map((id, index) =>
       prisma.task.updateMany({
         where: { id, userId: user.id },
         data: { order: index },
@@ -195,6 +246,12 @@ export async function toggleTask(
 ) {
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
+  if (!idSchema.safeParse(id).success) return { error: "Invalid task ID." };
+
+  const safeToday =
+    clientToday && isoDateSchema.safeParse(clientToday).success
+      ? clientToday
+      : toLocalISODate();
 
   const existing = await prisma.task.findFirst({
     where: { id, userId: user.id },
@@ -215,9 +272,10 @@ export async function toggleTask(
     !existing.recurringSpawned;
 
   if (shouldSpawnNext) {
-    const today = clientToday || toLocalISODate();
     const baseDate =
-      existing.dueDate && existing.dueDate > today ? existing.dueDate : today;
+      existing.dueDate && existing.dueDate > safeToday
+        ? existing.dueDate
+        : safeToday;
     const offsetDays = existing.recurrence === "weekly" ? 7 : 1;
     const nextDue = addDaysISO(baseDate, offsetDays);
 
@@ -248,7 +306,7 @@ export async function toggleTask(
     await prisma.task.update({
       where: { id },
       data: {
-        completed: nextCompleted,
+        completed: Boolean(nextCompleted),
         completedAt: nextCompleted ? new Date() : null,
       },
     });
@@ -261,6 +319,7 @@ export async function toggleTask(
 export async function deleteTask(id: string) {
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
+  if (!idSchema.safeParse(id).success) return { error: "Invalid task ID." };
 
   await prisma.task.deleteMany({ where: { id, userId: user.id } });
   revalidatePath("/");
@@ -283,6 +342,7 @@ export async function clearCompletedTasks() {
 export async function duplicateTask(id: string) {
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
+  if (!idSchema.safeParse(id).success) return { error: "Invalid task ID." };
 
   const existing = await prisma.task.findFirst({
     where: { id, userId: user.id },
@@ -293,7 +353,7 @@ export async function duplicateTask(id: string) {
   await prisma.task.create({
     data: {
       userId: user.id,
-      title: `${existing.title} (copy)`,
+      title: `${existing.title} (copy)`.slice(0, 300),
       notes: existing.notes,
       priority: existing.priority,
       dueDate: existing.dueDate,
@@ -320,16 +380,21 @@ export async function duplicateTask(id: string) {
 
 export async function addSubtask(taskId: string, title: string) {
   const user = await getCurrentUser();
-  const clean = title.trim();
-  if (!user || !clean) return { error: "Subtask title cannot be empty." };
+  if (!user) return { error: "Please log in first." };
+
+  const parsedTitle = z.string().trim().min(1).max(300).safeParse(title);
+  if (!parsedTitle.success || !idSchema.safeParse(taskId).success) {
+    return { error: "Subtask title cannot be empty." };
+  }
 
   const task = await prisma.task.findFirst({
     where: { id: taskId, userId: user.id },
+    select: { id: true },
   });
   if (!task) return { error: "Task not found." };
 
   await prisma.subtask.create({
-    data: { taskId, title: clean },
+    data: { taskId, title: parsedTitle.data },
   });
 
   revalidatePath("/");
@@ -340,15 +405,19 @@ export async function addSubtask(taskId: string, title: string) {
 export async function toggleSubtask(subtaskId: string, nextCompleted: boolean) {
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
+  if (!idSchema.safeParse(subtaskId).success) {
+    return { error: "Invalid subtask ID." };
+  }
 
   const sub = await prisma.subtask.findFirst({
     where: { id: subtaskId, task: { userId: user.id } },
+    select: { id: true, taskId: true },
   });
   if (!sub) return { error: "Subtask not found." };
 
   await prisma.subtask.update({
     where: { id: subtaskId },
-    data: { completed: nextCompleted },
+    data: { completed: Boolean(nextCompleted) },
   });
 
   revalidatePath("/");
@@ -359,9 +428,13 @@ export async function toggleSubtask(subtaskId: string, nextCompleted: boolean) {
 export async function deleteSubtask(subtaskId: string) {
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
+  if (!idSchema.safeParse(subtaskId).success) {
+    return { error: "Invalid subtask ID." };
+  }
 
   const sub = await prisma.subtask.findFirst({
     where: { id: subtaskId, task: { userId: user.id } },
+    select: { id: true, taskId: true },
   });
   if (!sub) return { error: "Subtask not found." };
 
@@ -379,6 +452,9 @@ export async function promoteSubtask(
 ) {
   const user = await getCurrentUser();
   if (!user) return { error: "Please log in first." };
+  if (!idSchema.safeParse(subtaskId).success) {
+    return { error: "Invalid subtask ID." };
+  }
 
   const sub = await prisma.subtask.findFirst({
     where: { id: subtaskId, task: { userId: user.id } },
@@ -386,7 +462,10 @@ export async function promoteSubtask(
   });
   if (!sub) return { error: "Subtask not found." };
 
-  const today = clientToday || toLocalISODate();
+  const today =
+    clientToday && isoDateSchema.safeParse(clientToday).success
+      ? clientToday
+      : toLocalISODate();
   const baseDate =
     sub.task.dueDate && sub.task.dueDate >= today ? sub.task.dueDate : today;
   const newDueDate = pushToNextDay
@@ -413,7 +492,7 @@ export async function promoteSubtask(
 
 export async function getTaskById(id: string) {
   const user = await getCurrentUser();
-  if (!user) return null;
+  if (!user || !idSchema.safeParse(id).success) return null;
 
   return prisma.task.findFirst({
     where: { id, userId: user.id },
@@ -433,31 +512,40 @@ export async function saveFocusSession(
   const user = await getCurrentUser();
   if (!user) return;
 
+  const parsed = saveSessionSchema.safeParse({
+    taskId,
+    mode,
+    durationSeconds,
+    note,
+  });
+  if (!parsed.success) return;
+
   const task = await prisma.task.findFirst({
-    where: { id: taskId, userId: user.id },
+    where: { id: parsed.data.taskId, userId: user.id },
+    select: { id: true },
   });
   if (!task) return;
 
-  const safeSeconds = Math.max(1, Math.round(durationSeconds));
+  const safeSeconds = Math.round(parsed.data.durationSeconds);
 
   await prisma.$transaction([
     prisma.focusSession.create({
       data: {
-        taskId,
-        mode,
+        taskId: parsed.data.taskId,
+        mode: parsed.data.mode,
         durationSeconds: safeSeconds,
-        note: note.trim(),
+        note: parsed.data.note.trim(),
       },
     }),
     prisma.task.update({
-      where: { id: taskId },
+      where: { id: parsed.data.taskId },
       data: {
         timeSpentSeconds: { increment: safeSeconds },
       },
     }),
   ]);
 
-  revalidatePath(`/focus/${taskId}`);
+  revalidatePath(`/focus/${parsed.data.taskId}`);
   revalidatePath("/");
 }
 
@@ -465,9 +553,13 @@ export async function updateTaskNotes(taskId: string, notes: string) {
   const user = await getCurrentUser();
   if (!user) return;
 
+  if (!idSchema.safeParse(taskId).success) return;
+  const parsedNotes = z.string().max(20000).safeParse(notes);
+  if (!parsedNotes.success) return;
+
   await prisma.task.updateMany({
     where: { id: taskId, userId: user.id },
-    data: { notes },
+    data: { notes: parsedNotes.data },
   });
 
   revalidatePath(`/focus/${taskId}`);
@@ -523,7 +615,8 @@ export async function importTasks(rawTasks: GuestTask[]) {
   const safeList = rawTasks.slice(0, 500);
 
   for (const item of safeList) {
-    const cleanTitle = typeof item.title === "string" ? item.title.trim() : "";
+    const cleanTitle =
+      typeof item?.title === "string" ? item.title.trim().slice(0, 300) : "";
     if (!cleanTitle) continue;
 
     const createdDate = item.createdAt ? new Date(item.createdAt) : new Date();
@@ -532,15 +625,30 @@ export async function importTasks(rawTasks: GuestTask[]) {
       : createdDate;
     const dedupKey = `${cleanTitle}::${validCreated.toISOString()}`;
     if (existingKeys.has(dedupKey)) continue;
+    existingKeys.add(dedupKey);
 
-    const priority = ["low", "medium", "high"].includes(item.priority)
-      ? item.priority
-      : "medium";
-    const recurrence = ["none", "daily", "weekly"].includes(item.recurrence)
-      ? item.recurrence
-      : "none";
+    const priorityParsed = prioritySchema.safeParse(item.priority);
+    const priority = priorityParsed.success ? priorityParsed.data : "medium";
+
+    const recurrenceParsed = recurrenceSchema.safeParse(item.recurrence);
+    const recurrence = recurrenceParsed.success ? recurrenceParsed.data : "none";
+
+    const dueDate =
+      typeof item.dueDate === "string" &&
+      isoDateSchema.safeParse(item.dueDate).success
+        ? item.dueDate
+        : null;
+
+    const project =
+      typeof item.project === "string"
+        ? item.project.trim().slice(0, 80) || null
+        : null;
+
     const tags = Array.isArray(item.tags)
-      ? item.tags.filter((t): t is string => typeof t === "string").slice(0, 20)
+      ? item.tags
+          .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+          .map((t) => t.trim().slice(0, 40))
+          .slice(0, 20)
       : [];
 
     const subtasks = Array.isArray(item.subtasks)
@@ -548,9 +656,9 @@ export async function importTasks(rawTasks: GuestTask[]) {
           .filter((s) => typeof s?.title === "string" && s.title.trim())
           .slice(0, 50)
           .map((s, idx) => ({
-            title: s.title.trim(),
+            title: s.title.trim().slice(0, 300),
             completed: Boolean(s.completed),
-            order: typeof s.order === "number" ? s.order : idx,
+            order: typeof s.order === "number" ? Math.round(s.order) : idx,
           }))
       : [];
 
@@ -558,36 +666,45 @@ export async function importTasks(rawTasks: GuestTask[]) {
       ? item.sessions
           .filter(
             (s) =>
-              typeof s?.durationSeconds === "number" && s.durationSeconds > 0
+              typeof s?.durationSeconds === "number" &&
+              Number.isFinite(s.durationSeconds) &&
+              s.durationSeconds >= 5
           )
           .slice(0, 100)
-          .map((s) => ({
-            mode: typeof s.mode === "string" ? s.mode : "timer",
-            durationSeconds: Math.min(86400, Math.round(s.durationSeconds)),
-            note: typeof s.note === "string" ? s.note.trim() : "",
-          }))
+          .map((s) => {
+            const modeParsed = focusModeSchema.safeParse(s.mode);
+            return {
+              mode: modeParsed.success ? modeParsed.data : "focus",
+              durationSeconds: Math.min(14400, Math.round(s.durationSeconds)),
+              note:
+                typeof s.note === "string" ? s.note.trim().slice(0, 1000) : "",
+            };
+          })
       : [];
 
     await prisma.task.create({
       data: {
         userId: user.id,
         title: cleanTitle,
-        notes: typeof item.notes === "string" ? item.notes : "",
+        notes:
+          typeof item.notes === "string" ? item.notes.slice(0, 20000) : "",
         completed: Boolean(item.completed),
         archived: Boolean(item.archived),
         priority,
-        dueDate: typeof item.dueDate === "string" ? item.dueDate : null,
-        project: typeof item.project === "string" ? item.project : null,
+        dueDate,
+        project,
         tags,
         recurrence,
         recurringSpawned: Boolean(item.recurringSpawned),
         estimatedMinutes:
-          typeof item.estimatedMinutes === "number"
+          typeof item.estimatedMinutes === "number" &&
+          Number.isFinite(item.estimatedMinutes)
             ? Math.min(600, Math.max(1, Math.round(item.estimatedMinutes)))
             : 25,
         timeSpentSeconds:
-          typeof item.timeSpentSeconds === "number"
-            ? Math.max(0, Math.round(item.timeSpentSeconds))
+          typeof item.timeSpentSeconds === "number" &&
+          Number.isFinite(item.timeSpentSeconds)
+            ? Math.min(8640000, Math.max(0, Math.round(item.timeSpentSeconds)))
             : 0,
         createdAt: validCreated,
         completedAt:
