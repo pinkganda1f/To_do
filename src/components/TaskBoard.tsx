@@ -1,5 +1,6 @@
 "use client";
 import { ShareMenu } from "@/components/ui/ShareMenu";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { escapeCsvCell } from "@/lib/helpers";
 import React, {
   useCallback,
@@ -377,7 +378,7 @@ function SortableTaskRow({
               : "border-orange-500/50 hover:border-orange-400 hover:bg-orange-500/10"
           }`}
         >
-          {task.completed && <Check className="h-4 w-4" />}
+          {task.completed && <Check className="animate-pop h-4 w-4" />}
         </button>
 
         <div className="min-w-0 flex-1">
@@ -1865,11 +1866,13 @@ export default function TaskBoard({
                 </div>
 
                 {filteredTasks.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-white/15 bg-card/50 p-10 text-center">
-                    <p className="text-sm font-medium text-slate-400">
-                      No tasks match this view. Add one above or switch tabs.
-                    </p>
-                  </div>
+                  <EmptyState
+                    icon={<ListTodo className="h-5 w-5" />}
+                    title="No tasks here yet"
+                    description="Add a task above or switch tabs to see your other lists."
+                    actionLabel="Add a task"
+                    onAction={() => quickInputRef.current?.focus()}
+                  />
                 ) : (
                   <DndContext
                     sensors={sensors}
@@ -2291,6 +2294,7 @@ export default function TaskBoard({
                   strokeWidth="4"
                   strokeLinecap="round"
                   strokeDasharray={2 * Math.PI * 19}
+                  className="transition-[stroke-dashoffset] duration-500 ease-out"
                   strokeDashoffset={
                     2 * Math.PI * 19 * (1 - todayGoalPct / 100)
                   }
@@ -2552,19 +2556,19 @@ export default function TaskBoard({
       )}
 
       {errorToast && (
-        <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
+        <div className="animate-toast-in fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-danger px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
           {errorToast}
         </div>
       )}
 
       {infoToast && (
-        <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
+        <div className="animate-toast-in fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-success px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
           {infoToast}
         </div>
       )}
 
       {undoToast && (
-        <div className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-white/10 bg-card px-4 py-2.5 text-xs font-medium text-white shadow-xl">
+        <div className="animate-toast-in fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-line bg-card px-4 py-2.5 text-xs font-medium text-ink shadow-(--shadow-card)">
           <span>{undoToast.message}</span>
           <button
             type="button"
