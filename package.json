@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test src/lib/parse.test.ts src/lib/reliability.test.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test:isolation": "npx --yes tsx scripts/test-isolation.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
