@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { clearSessionCookie, setSessionCookie } from "@/lib/auth";
+import { clearGoogleLinkCookie, getGoogleLinkCookie } from "@/lib/google-link";
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 10;
@@ -158,7 +159,7 @@ export async function loginUser(email: string, password: string) {
     where: { email: cleanEmail },
     select: { id: true, passwordHash: true },
   });
-  if (!user) {
+  if (!user || !user.passwordHash) {
     await bcrypt.compare(rawPassword, DUMMY_PASSWORD_HASH);
     return { error: "Invalid email or password." };
   }
@@ -177,5 +178,47 @@ export async function loginUser(email: string, password: string) {
 
 export async function logoutUser() {
   await clearSessionCookie();
+  redirect("/");
+}
+
+export async function linkGoogleAccount(password: string) {
+  const pending = await getGoogleLinkCookie();
+  if (!pending) {
+    return { error: "Google link session expired. Please try signing in with Google again." };
+  }
+
+  const rawPassword = typeof password === "string" ? password : "";
+  if (!rawPassword) {
+    return { error: "Enter your existing password to link Google." };
+  }
+
+  const ip = await getClientIp();
+  const keys = [`login:ip:${ip}`, `login:email:${pending.email}`];
+  if (await consumeRateLimit(keys)) {
+    return { error: "Too many attempts. Please wait 15 minutes and try again." };
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { email: pending.email },
+    select: { id: true, passwordHash: true, googleId: true },
+  });
+  if (!user || !user.passwordHash) {
+    await bcrypt.compare(rawPassword, DUMMY_PASSWORD_HASH);
+    return { error: "Invalid password." };
+  }
+
+  const valid = await bcrypt.compare(rawPassword, user.passwordHash);
+  if (!valid) {
+    return { error: "Invalid password." };
+  }
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { googleId: pending.googleId },
+  });
+
+  await clearAttempts([keys[1]]);
+  await clearGoogleLinkCookie();
+  await setSessionCookie(user.id);
   redirect("/");
 }
