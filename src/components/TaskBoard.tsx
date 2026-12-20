@@ -1,5 +1,5 @@
 "use client";
-
+import { ShareMenu } from "@/components/ui/ShareMenu";
 import { escapeCsvCell } from "@/lib/helpers";
 import React, {
   useCallback,
@@ -50,8 +50,6 @@ import {
   Clock,
   Command,
   Copy,
-  Download,
-  FileText,
   Filter,
   Flag,
   FolderKanban,
@@ -66,7 +64,6 @@ import {
   Repeat,
   RotateCcw,
   Search,
-  Share2,
   Sparkles,
   Square,
   Tag,
@@ -329,8 +326,8 @@ function SortableTaskRow({
         isSelected
           ? "border-orange-500 bg-orange-500/10"
           : isOverdue
-            ? "border-rose-500/40 bg-[#161925]"
-            : "border-white/10 bg-[#161925] hover:border-white/20"
+            ? "border-rose-500/40 bg-card"
+            : "border-white/10 bg-card hover:border-white/20"
       }`}
     >
       <div
@@ -407,7 +404,7 @@ function SortableTaskRow({
                     setEditingTitle(false);
                   }
                 }}
-                className="w-full rounded-lg border border-orange-500 bg-[#0d0f17] px-2 py-1 text-sm font-medium text-white outline-none"
+                className="w-full rounded-lg border border-orange-500 bg-canvas px-2 py-1 text-sm font-medium text-white outline-none"
               />
             ) : (
               <button
@@ -542,7 +539,7 @@ function SortableTaskRow({
                     priority: e.target.value as PriorityOption,
                   })
                 }
-                className="min-h-9.5 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
+                className="min-h-9.5 rounded-xl border border-white/10 bg-canvas px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
               >
                 <option value="high">High</option>
                 <option value="medium">Medium</option>
@@ -560,7 +557,7 @@ function SortableTaskRow({
                     dueDate: e.target.value || null,
                   })
                 }
-                className="min-h-9.5 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
+                className="min-h-9.5 rounded-xl border border-white/10 bg-canvas px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
               />
             </label>
 
@@ -580,7 +577,7 @@ function SortableTaskRow({
                     ),
                   })
                 }
-                className="min-h-9.5 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
+                className="min-h-9.5 rounded-xl border border-white/10 bg-canvas px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
               />
             </label>
 
@@ -593,7 +590,7 @@ function SortableTaskRow({
                     recurrence: e.target.value as RecurrenceOption,
                   })
                 }
-                className="min-h-9.5 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
+                className="min-h-9.5 rounded-xl border border-white/10 bg-canvas px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
               >
                 <option value="none">None</option>
                 <option value="daily">Daily</option>
@@ -614,7 +611,7 @@ function SortableTaskRow({
                   if (val !== task.project)
                     onUpdateField(task.id, { project: val });
                 }}
-                className="min-h-9.5 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
+                className="min-h-9.5 rounded-xl border border-white/10 bg-canvas px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
               />
             </label>
 
@@ -629,7 +626,7 @@ function SortableTaskRow({
                   if (val !== task.notes)
                     onUpdateField(task.id, { notes: val });
                 }}
-                className="min-h-9.5 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
+                className="min-h-9.5 rounded-xl border border-white/10 bg-canvas px-2.5 text-sm text-slate-100 outline-none focus:border-orange-500"
               />
             </label>
           </div>
@@ -702,7 +699,7 @@ function SortableTaskRow({
                 value={newSubtaskTitle}
                 onChange={(e) => setNewSubtaskTitle(e.target.value)}
                 placeholder="Add a subtask..."
-                className="min-h-9 flex-1 rounded-xl border border-white/10 bg-[#0d0f17] px-3 text-sm text-slate-100 outline-none focus:border-orange-500"
+                className="min-h-9 flex-1 rounded-xl border border-white/10 bg-canvas px-3 text-sm text-slate-100 outline-none focus:border-orange-500"
               />
               <button
                 type="submit"
@@ -1519,7 +1516,7 @@ export default function TaskBoard({
   const openCount = activeTasks.length - completedCount;
 
   return (
-    <div className="min-h-screen bg-[#0d0f17] text-slate-100">
+    <div className="min-h-screen bg-canvas text-slate-100">
       <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 pb-24">
         {/* Top Navbar */}
         <header className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-white/10">
@@ -1530,7 +1527,7 @@ export default function TaskBoard({
             <h1 className="text-lg font-bold tracking-tight text-white">
               FocusToDo
             </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#161925] px-2.5 py-1 text-xs font-medium text-slate-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-card px-2.5 py-1 text-xs font-medium text-slate-300">
               <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
               {isGuest ? "Guest Mode" : userName || "Account"}
             </span>
@@ -1543,7 +1540,7 @@ export default function TaskBoard({
                 setShowCommandPalette(true);
                 setCommandQuery("");
               }}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#161925] px-3 text-xs font-medium text-slate-200 hover:bg-white/5 transition"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-card px-3 text-xs font-medium text-slate-200 hover:bg-white/5 transition"
             >
               <Command className="h-3.5 w-3.5 text-slate-400" />
               <span className="hidden sm:inline">Palette</span>
@@ -1554,7 +1551,7 @@ export default function TaskBoard({
 
             <Link
               href="/stats"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#161925] px-3 text-xs font-medium text-slate-200 hover:bg-white/5 transition"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-card px-3 text-xs font-medium text-slate-200 hover:bg-white/5 transition"
             >
               <BarChart3 className="h-3.5 w-3.5 text-orange-400" />
               <span>Stats</span>
@@ -1564,7 +1561,7 @@ export default function TaskBoard({
               type="button"
               onClick={() => setShowShortcuts(true)}
               aria-label="Keyboard shortcuts"
-              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-white/10 bg-[#161925] text-slate-300 hover:bg-white/5 transition"
+              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-white/10 bg-card text-slate-300 hover:bg-white/5 transition"
             >
               <Keyboard className="h-4 w-4" />
             </button>
@@ -1581,7 +1578,7 @@ export default function TaskBoard({
               <button
                 type="button"
                 onClick={() => setShowSignOutModal(true)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#161925] px-3 text-xs font-medium text-slate-200 hover:bg-white/5 transition"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-card px-3 text-xs font-medium text-slate-200 hover:bg-white/5 transition"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign Out
@@ -1617,7 +1614,7 @@ export default function TaskBoard({
 
         {/* Quick-Add Bar */}
         <form onSubmit={handleQuickAdd} className="mb-5">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl border border-orange-500/40 focus-within:border-orange-500 bg-[#161925] p-1.5 shadow-lg shadow-black/20">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl border border-orange-500/40 focus-within:border-orange-500 bg-card p-1.5 shadow-lg shadow-black/20">
             <div className="relative flex-1 flex items-center">
               <Sparkles className="pointer-events-none ml-3 h-4 w-4 shrink-0 text-orange-400" />
               <input
@@ -1648,7 +1645,7 @@ export default function TaskBoard({
 
         {/* View Switcher + Export / Bulk Toolbar */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-white/10 bg-[#161925] p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-white/10 bg-card p-1">
             {(
               [
                 { id: "LIST", label: "List", icon: ListTodo },
@@ -1688,38 +1685,19 @@ export default function TaskBoard({
               className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition ${
                 bulkMode
                   ? "border-orange-500 bg-orange-500/15 text-orange-400"
-                  : "border-white/10 bg-[#161925] text-slate-300 hover:bg-white/5"
+                  : "border-white/10 bg-card text-slate-300 hover:bg-white/5"
               }`}
             >
               <CheckSquare className="h-3.5 w-3.5" />
               Bulk Select
             </button>
 
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[#161925] px-2.5 text-xs font-medium text-slate-300 hover:bg-white/5"
-            >
-              <Download className="h-3.5 w-3.5" />
-              CSV
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportMarkdown}
-              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[#161925] px-2.5 text-xs font-medium text-slate-300 hover:bg-white/5"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              MD
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCopyShareLink}
-              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[#161925] px-2.5 text-xs font-medium text-slate-300 hover:bg-white/5"
-            >
-              <Share2 className="h-3.5 w-3.5" />
-              Share
+            <button>
+              <ShareMenu
+              onExportCsv={handleExportCSV}
+              onExportMarkdown={handleExportMarkdown}
+              onCopyShareLink={handleCopyShareLink}
+            />
             </button>
           </div>
         </div>
@@ -1770,7 +1748,7 @@ export default function TaskBoard({
                 type="date"
                 value={bulkDate}
                 onChange={(e) => setBulkDate(e.target.value)}
-                className="rounded-xl border border-white/15 bg-[#0d0f17] px-2 py-1 text-slate-100"
+                className="rounded-xl border border-white/15 bg-canvas px-2 py-1 text-slate-100"
               />
               <button
                 type="button"
@@ -1799,7 +1777,7 @@ export default function TaskBoard({
                           className={`min-h-9 rounded-xl px-3.5 text-xs font-semibold transition ${
                             tab === t
                               ? "bg-orange-500 text-white shadow-md shadow-orange-500/20"
-                              : "border border-white/10 bg-[#161925] text-slate-300 hover:bg-white/5"
+                              : "border border-white/10 bg-card text-slate-300 hover:bg-white/5"
                           }`}
                         >
                           {t === "TODAY"
@@ -1817,7 +1795,7 @@ export default function TaskBoard({
                       <button
                         type="button"
                         onClick={handleClearCompleted}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-[#161925] px-3 text-xs font-medium text-slate-400 hover:text-orange-400"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-white/10 bg-card px-3 text-xs font-medium text-slate-400 hover:text-orange-400"
                       >
                         <Archive className="h-3.5 w-3.5" />
                         Archive Completed
@@ -1834,11 +1812,11 @@ export default function TaskBoard({
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search (/..."
-                        className="min-h-9 w-full rounded-xl border border-white/10 bg-[#161925] pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-orange-500"
+                        className="min-h-9 w-full rounded-xl border border-white/10 bg-card pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-orange-500"
                       />
                     </div>
 
-                    <div className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#161925] px-2">
+                    <div className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-card px-2">
                       <FolderKanban className="h-3.5 w-3.5 text-slate-400" />
                       <select
                         value={projectFilter}
@@ -1846,18 +1824,18 @@ export default function TaskBoard({
                         aria-label="Filter by project"
                         className="min-h-9 bg-transparent text-xs text-slate-200 outline-none"
                       >
-                        <option value="ALL" className="bg-[#161925]">
+                        <option value="ALL" className="bg-card">
                           All Projects
                         </option>
                         {projects.map((p) => (
-                          <option key={p} value={p} className="bg-[#161925]">
+                          <option key={p} value={p} className="bg-card">
                             #{p}
                           </option>
                         ))}
                       </select>
                     </div>
 
-                    <div className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#161925] px-2">
+                    <div className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-card px-2">
                       <Filter className="h-3.5 w-3.5 text-slate-400" />
                       <select
                         value={priorityFilter}
@@ -1869,16 +1847,16 @@ export default function TaskBoard({
                         aria-label="Filter by priority"
                         className="min-h-9 bg-transparent text-xs text-slate-200 outline-none"
                       >
-                        <option value="ALL" className="bg-[#161925]">
+                        <option value="ALL" className="bg-card">
                           All Priorities
                         </option>
-                        <option value="high" className="bg-[#161925]">
+                        <option value="high" className="bg-card">
                           High
                         </option>
-                        <option value="medium" className="bg-[#161925]">
+                        <option value="medium" className="bg-card">
                           Medium
                         </option>
-                        <option value="low" className="bg-[#161925]">
+                        <option value="low" className="bg-card">
                           Low
                         </option>
                       </select>
@@ -1887,7 +1865,7 @@ export default function TaskBoard({
                 </div>
 
                 {filteredTasks.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-white/15 bg-[#161925]/50 p-10 text-center">
+                  <div className="rounded-2xl border border-dashed border-white/15 bg-card/50 p-10 text-center">
                     <p className="text-sm font-medium text-slate-400">
                       No tasks match this view. Add one above or switch tabs.
                     </p>
@@ -1997,7 +1975,7 @@ export default function TaskBoard({
 
             {viewMode === "PLAN" && (
               <div className="space-y-4">
-                <div className="rounded-2xl border border-white/10 bg-[#161925] p-4 space-y-3">
+                <div className="rounded-2xl border border-white/10 bg-card p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className="text-base font-bold text-white">
@@ -2021,7 +1999,7 @@ export default function TaskBoard({
                             Math.max(0.5, Number(e.target.value) || 4)
                           )
                         }
-                        className="w-20 rounded-xl border border-white/10 bg-[#0d0f17] px-2.5 py-1 text-sm text-white"
+                        className="w-20 rounded-xl border border-white/10 bg-canvas px-2.5 py-1 text-sm text-white"
                       />
                     </label>
                   </div>
@@ -2085,7 +2063,7 @@ export default function TaskBoard({
                           className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3.5 transition ${
                             checked
                               ? "border-orange-500 bg-orange-500/10"
-                              : "border-white/10 bg-[#161925]"
+                              : "border-white/10 bg-card"
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
@@ -2120,7 +2098,7 @@ export default function TaskBoard({
                       className={`rounded-2xl border p-3 space-y-2 ${
                         idx === 0
                           ? "border-orange-500/50 bg-orange-500/5"
-                          : "border-white/10 bg-[#161925]"
+                          : "border-white/10 bg-card"
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -2142,7 +2120,7 @@ export default function TaskBoard({
                           dayTasks.map((t) => (
                             <div
                               key={t.id}
-                              className="rounded-xl border border-white/10 bg-[#0d0f17]/70 p-2 text-xs space-y-1"
+                              className="rounded-xl border border-white/10 bg-canvas/70 p-2 text-xs space-y-1"
                             >
                               <div className="font-medium leading-snug text-slate-200">
                                 {t.title}
@@ -2191,7 +2169,7 @@ export default function TaskBoard({
                   },
                   {
                     title: "Eliminate / Later (Neither)",
-                    accent: "border-white/10 bg-[#161925]",
+                    accent: "border-white/10 bg-card",
                     items: eisenhower.eliminate,
                   },
                 ].map((quad) => (
@@ -2214,7 +2192,7 @@ export default function TaskBoard({
                         {quad.items.map((t) => (
                           <div
                             key={t.id}
-                            className="flex items-center justify-between gap-2 rounded-xl bg-[#0d0f17]/80 border border-white/5 px-3 py-2 text-xs"
+                            className="flex items-center justify-between gap-2 rounded-xl bg-canvas/80 border border-white/5 px-3 py-2 text-xs"
                           >
                             <button
                               type="button"
@@ -2241,14 +2219,14 @@ export default function TaskBoard({
             {viewMode === "ARCHIVE" && (
               <div className="space-y-2.5">
                 {archivedTasks.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-white/15 bg-[#161925]/50 p-10 text-center">
+                  <div className="rounded-2xl border border-dashed border-white/15 bg-card/50 p-10 text-center">
                     <p className="text-sm text-slate-400">Archive is empty.</p>
                   </div>
                 ) : (
                   archivedTasks.map((task) => (
                     <div
                       key={task.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#161925] p-4"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-card p-4"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium text-slate-400 line-through">
@@ -2285,7 +2263,7 @@ export default function TaskBoard({
           </div>
 
           {/* Daily Focus Goal Side Card */}
-          <aside className="rounded-2xl border border-white/10 bg-[#161925] p-4 space-y-4">
+          <aside className="rounded-2xl border border-white/10 bg-card p-4 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-xs font-medium text-slate-400">
@@ -2352,7 +2330,7 @@ export default function TaskBoard({
         <div className="fixed inset-0 z-50 flex items-end bg-black/70 p-4 sm:hidden">
           <form
             onSubmit={handleQuickAdd}
-            className="w-full rounded-3xl border border-white/10 bg-[#161925] p-4 space-y-3"
+            className="w-full rounded-3xl border border-white/10 bg-card p-4 space-y-3"
           >
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-white">New Task</span>
@@ -2370,7 +2348,7 @@ export default function TaskBoard({
               value={quickText}
               onChange={(e) => setQuickText(e.target.value)}
               placeholder='e.g. "Study math #school !high tomorrow 30m"'
-              className="min-h-11 w-full rounded-xl border border-white/10 bg-[#0d0f17] px-3 text-sm text-white"
+              className="min-h-11 w-full rounded-xl border border-white/10 bg-canvas px-3 text-sm text-white"
             />
             <button
               type="submit"
@@ -2389,7 +2367,7 @@ export default function TaskBoard({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#161925] p-4 shadow-2xl space-y-3"
+            className="w-full max-w-lg rounded-2xl border border-white/10 bg-card p-4 shadow-2xl space-y-3"
           >
             <div className="flex items-center gap-2 border-b border-white/10 pb-2">
               <Search className="h-4 w-4 text-slate-400" />
@@ -2477,7 +2455,7 @@ export default function TaskBoard({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-white/10 bg-[#161925] p-5 space-y-3"
+            className="w-full max-w-md rounded-2xl border border-white/10 bg-card p-5 space-y-3"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-white">
@@ -2529,7 +2507,7 @@ export default function TaskBoard({
 
       {showSignOutModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#161925] p-5 space-y-4">
+          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-card p-5 space-y-4">
             <h2 className="text-base font-bold text-white">Sign Out</h2>
             <p className="text-xs text-slate-400">
               Your account tasks stay safely saved in PostgreSQL. Would you also
@@ -2586,7 +2564,7 @@ export default function TaskBoard({
       )}
 
       {undoToast && (
-        <div className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-white/10 bg-[#161925] px-4 py-2.5 text-xs font-medium text-white shadow-xl">
+        <div className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-white/10 bg-card px-4 py-2.5 text-xs font-medium text-white shadow-xl">
           <span>{undoToast.message}</span>
           <button
             type="button"

@@ -548,7 +548,7 @@ export default function FocusWorkspace({
 
   if (isGuest && !isClient) {
     return (
-      <div className="min-h-screen bg-[#0d0f17] flex items-center justify-center text-zinc-400 text-sm">
+      <div className="min-h-screen bg-canvas flex items-center justify-center text-zinc-400 text-sm">
         Loading focus workspace...
       </div>
     );
@@ -556,8 +556,8 @@ export default function FocusWorkspace({
 
   if (!task) {
     return (
-      <div className="min-h-screen bg-[#0d0f17] text-zinc-100 flex flex-col items-center justify-center px-4 text-center">
-        <div className="rounded-2xl border border-white/10 bg-[#161925] p-8 max-w-md w-full space-y-4">
+      <div className="min-h-screen bg-canvas text-zinc-100 flex flex-col items-center justify-center px-4 text-center">
+        <div className="rounded-2xl border border-white/10 bg-card p-8 max-w-md w-full space-y-4">
           <h1 className="text-xl font-bold text-white">Task not found</h1>
           <p className="text-sm text-zinc-400">
             This task may have been deleted or belongs to another session.
@@ -584,19 +584,19 @@ export default function FocusWorkspace({
   const strokeDashoffset = circumference * (1 - progressRatio);
 
   return (
-    <div className="min-h-screen bg-[#0d0f17] text-zinc-100">
+    <div className="min-h-screen bg-canvas text-zinc-100">
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
         {/* Top Bar */}
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#161925] px-3.5 py-2 text-sm font-medium text-zinc-300 transition hover:border-white/20 hover:text-white"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-card px-3.5 py-2 text-sm font-medium text-zinc-300 transition hover:border-white/20 hover:text-white"
             >
               <ArrowLeft className="h-4 w-4" />
               Tasks
             </Link>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#161925] px-3 py-1 text-xs font-medium text-zinc-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-card px-3 py-1 text-xs font-medium text-zinc-300">
               <span className="h-2 w-2 rounded-full bg-orange-500" />
               {isGuest ? "Guest Mode" : "Cloud Synced"}
             </span>
@@ -607,7 +607,7 @@ export default function FocusWorkspace({
               type="button"
               onClick={() => setSoundEnabled((v) => !v)}
               title={soundEnabled ? "Mute chime" : "Enable chime"}
-              className="rounded-xl border border-white/10 bg-[#161925] p-2.5 text-zinc-300 hover:border-white/20 hover:text-white transition"
+              className="rounded-xl border border-white/10 bg-card p-2.5 text-zinc-300 hover:border-white/20 hover:text-white transition"
             >
               {soundEnabled ? (
                 <Volume2 className="h-4 w-4 text-orange-400" />
@@ -619,7 +619,7 @@ export default function FocusWorkspace({
               type="button"
               onClick={handleToggleNotifications}
               title="Toggle browser notifications"
-              className="rounded-xl border border-white/10 bg-[#161925] p-2.5 text-zinc-300 hover:border-white/20 hover:text-white transition"
+              className="rounded-xl border border-white/10 bg-card p-2.5 text-zinc-300 hover:border-white/20 hover:text-white transition"
             >
               {notificationsEnabled ? (
                 <Bell className="h-4 w-4 text-orange-400" />
@@ -631,7 +631,7 @@ export default function FocusWorkspace({
               type="button"
               onClick={handleToggleFullscreen}
               title="Toggle fullscreen"
-              className="rounded-xl border border-white/10 bg-[#161925] p-2.5 text-zinc-300 hover:border-white/20 hover:text-white transition"
+              className="rounded-xl border border-white/10 bg-card p-2.5 text-zinc-300 hover:border-white/20 hover:text-white transition"
             >
               {isFullscreen ? (
                 <Minimize2 className="h-4 w-4 text-orange-400" />
@@ -641,7 +641,7 @@ export default function FocusWorkspace({
             </button>
             <Link
               href="/stats"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#161925] px-3.5 py-2 text-sm font-medium text-zinc-300 hover:border-white/20 hover:text-white transition"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-card px-3.5 py-2 text-sm font-medium text-zinc-300 hover:border-white/20 hover:text-white transition"
             >
               <BarChart3 className="h-4 w-4 text-orange-400" />
               Stats
@@ -665,7 +665,7 @@ export default function FocusWorkspace({
         {/* Main Workspace Grid */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left: Timer & Task Header */}
-          <section className="lg:col-span-7 rounded-2xl border border-white/10 bg-[#161925] p-6 sm:p-8 flex flex-col items-center justify-between space-y-6">
+          <section className="lg:col-span-7 rounded-2xl border border-white/10 bg-card p-6 sm:p-8 flex flex-col items-center justify-between space-y-6">
             <div className="w-full flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
               <div className="space-y-2 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -682,7 +682,7 @@ export default function FocusWorkspace({
                     {task.priority}
                   </span>
                   {task.project && (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#0d0f17] px-2 py-0.5 text-xs text-zinc-300">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-canvas px-2 py-0.5 text-xs text-zinc-300">
                       <Folder className="h-3 w-3 text-orange-400" />
                       {task.project}
                     </span>
@@ -708,7 +708,7 @@ export default function FocusWorkspace({
                 className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
                   task.completed
                     ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
-                    : "border border-white/10 bg-[#0d0f17] text-zinc-200 hover:border-orange-500/40 hover:text-white"
+                    : "border border-white/10 bg-canvas text-zinc-200 hover:border-orange-500/40 hover:text-white"
                 }`}
               >
                 <CheckCircle2 className="h-4 w-4" />
@@ -717,7 +717,7 @@ export default function FocusWorkspace({
             </div>
 
             {/* Mode Tabs */}
-            <div className="inline-flex rounded-xl border border-white/10 bg-[#0d0f17] p-1">
+            <div className="inline-flex rounded-xl border border-white/10 bg-canvas p-1">
               {(Object.keys(MODE_CONFIG) as TimerMode[]).map((m) => (
                 <button
                   key={m}
@@ -793,7 +793,7 @@ export default function FocusWorkspace({
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#0d0f17] px-4 py-3 text-sm font-medium text-zinc-300 hover:border-white/20 hover:text-white transition"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-canvas px-4 py-3 text-sm font-medium text-zinc-300 hover:border-white/20 hover:text-white transition"
               >
                 <RotateCcw className="h-4 w-4" />
                 Reset
@@ -813,7 +813,7 @@ export default function FocusWorkspace({
           {/* Right: Subtasks, Scratchpad, Notes */}
           <aside className="lg:col-span-5 space-y-6">
             {/* Subtasks */}
-            <div className="rounded-2xl border border-white/10 bg-[#161925] p-5 space-y-4">
+            <div className="rounded-2xl border border-white/10 bg-card p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                   Subtasks (
@@ -828,7 +828,7 @@ export default function FocusWorkspace({
                   value={newSubtask}
                   onChange={(e) => setNewSubtask(e.target.value)}
                   placeholder="Break this task into smaller steps..."
-                  className="flex-1 rounded-xl border border-white/10 bg-[#0d0f17] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none"
+                  className="flex-1 rounded-xl border border-white/10 bg-canvas px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -847,7 +847,7 @@ export default function FocusWorkspace({
                   (task.subtasks ?? []).map((sub) => (
                     <div
                       key={sub.id}
-                      className="group flex items-center justify-between gap-2 rounded-xl border border-white/5 bg-[#0d0f17]/70 px-3 py-2"
+                      className="group flex items-center justify-between gap-2 rounded-xl border border-white/5 bg-canvas/70 px-3 py-2"
                     >
                       <button
                         type="button"
@@ -895,7 +895,7 @@ export default function FocusWorkspace({
             </div>
 
             {/* Park a Thought Scratchpad */}
-            <div className="rounded-2xl border border-white/10 bg-[#161925] p-5 space-y-3">
+            <div className="rounded-2xl border border-white/10 bg-card p-5 space-y-3">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-orange-400" />
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
@@ -909,11 +909,11 @@ export default function FocusWorkspace({
                   value={thoughtInput}
                   onChange={(e) => setThoughtInput(e.target.value)}
                   placeholder="Jot down a distraction without breaking focus..."
-                  className="flex-1 rounded-xl border border-white/10 bg-[#0d0f17] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none"
+                  className="flex-1 rounded-xl border border-white/10 bg-canvas px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="rounded-xl border border-white/10 bg-[#0d0f17] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-orange-500/40 hover:text-white transition"
+                  className="rounded-xl border border-white/10 bg-canvas px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-orange-500/40 hover:text-white transition"
                 >
                   Park
                 </button>
@@ -924,7 +924,7 @@ export default function FocusWorkspace({
                   {parkedThoughts.map((item) => (
                     <li
                       key={item.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#0d0f17]/60 px-3 py-1.5 text-xs text-zinc-300"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-canvas/60 px-3 py-1.5 text-xs text-zinc-300"
                     >
                       <span className="truncate">{item.text}</span>
                       <button
@@ -945,7 +945,7 @@ export default function FocusWorkspace({
             </div>
 
             {/* Debounced Task Notes */}
-            <div className="rounded-2xl border border-white/10 bg-[#161925] p-5 space-y-3">
+            <div className="rounded-2xl border border-white/10 bg-card p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <StickyNote className="h-4 w-4 text-orange-400" />
@@ -967,7 +967,7 @@ export default function FocusWorkspace({
                 value={notesDraft}
                 onChange={(e) => handleNotesChange(e.target.value)}
                 placeholder="Write notes, links, or progress updates for this task..."
-                className="w-full rounded-xl border border-white/10 bg-[#0d0f17] p-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none resize-none"
+                className="w-full rounded-xl border border-white/10 bg-canvas p-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none resize-none"
               />
             </div>
           </aside>

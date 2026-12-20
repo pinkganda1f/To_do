@@ -31,8 +31,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#0d0f17] text-slate-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#161925] p-7 sm:p-8 shadow-2xl">
+    <div className="relative min-h-screen bg-canvas text-slate-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-card p-7 sm:p-8 shadow-2xl">
         <div className="mb-5 flex items-center justify-between">
           <Link
             href="/"
@@ -75,7 +75,7 @@ export default function LoginPage() {
                 name="name"
                 required
                 placeholder="Your name"
-                className="min-h-11 w-full rounded-xl border border-white/10 bg-[#0d0f17]/70 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-orange-500 transition"
+                className="min-h-11 w-full rounded-xl border border-white/10 bg-canvas/70 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-orange-500 transition"
               />
             </div>
           )}
@@ -87,7 +87,7 @@ export default function LoginPage() {
               name="email"
               required
               placeholder="Email address"
-              className="min-h-11 w-full rounded-xl border border-white/10 bg-[#0d0f17]/70 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-orange-500 transition"
+              className="min-h-11 w-full rounded-xl border border-white/10 bg-canvas/70 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-orange-500 transition"
             />
           </div>
 
@@ -99,7 +99,7 @@ export default function LoginPage() {
               required
               minLength={6}
               placeholder="Password (6+ characters)"
-              className="min-h-11 w-full rounded-xl border border-white/10 bg-[#0d0f17]/70 pl-10 pr-10 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-orange-500 transition"
+              className="min-h-11 w-full rounded-xl border border-white/10 bg-canvas/70 pl-10 pr-10 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-orange-500 transition"
             />
             <button
               type="button"

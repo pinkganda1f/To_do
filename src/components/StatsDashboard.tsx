@@ -300,14 +300,14 @@ export default function StatsDashboard({
   }
 
   return (
-    <div className="min-h-screen bg-[#0d0f17] text-zinc-100">
+    <div className="min-h-screen bg-canvas text-zinc-100">
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
         {/* Top Bar */}
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#161925] px-3.5 py-2 text-sm font-medium text-zinc-300 transition hover:border-white/20 hover:text-white"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-card px-3.5 py-2 text-sm font-medium text-zinc-300 transition hover:border-white/20 hover:text-white"
             >
               <ArrowLeft className="h-4 w-4" />
               Tasks
@@ -340,7 +340,7 @@ export default function StatsDashboard({
         {/* 4 KPI Cards */}
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {/* Completed */}
-          <div className="rounded-2xl border border-white/10 bg-[#161925] p-5 flex flex-col justify-between">
+          <div className="rounded-2xl border border-white/10 bg-card p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Completed
@@ -368,7 +368,7 @@ export default function StatsDashboard({
           </div>
 
           {/* Open Tasks */}
-          <div className="rounded-2xl border border-white/10 bg-[#161925] p-5 flex flex-col justify-between">
+          <div className="rounded-2xl border border-white/10 bg-card p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Open Tasks
@@ -399,7 +399,7 @@ export default function StatsDashboard({
           </div>
 
           {/* Focus Time */}
-          <div className="rounded-2xl border border-white/10 bg-[#161925] p-5 flex flex-col justify-between">
+          <div className="rounded-2xl border border-white/10 bg-card p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Focus Time
@@ -419,7 +419,7 @@ export default function StatsDashboard({
           </div>
 
           {/* Focus Streak */}
-          <div className="rounded-2xl border border-white/10 bg-[#161925] p-5 flex flex-col justify-between">
+          <div className="rounded-2xl border border-white/10 bg-card p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Focus Streak
@@ -441,7 +441,7 @@ export default function StatsDashboard({
         </section>
 
         {/* 56-Day Focus Heatmap */}
-        <section className="rounded-2xl border border-white/10 bg-[#161925] p-5 sm:p-6">
+        <section className="rounded-2xl border border-white/10 bg-card p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               56-Day Focus Heatmap
@@ -506,7 +506,7 @@ export default function StatsDashboard({
         {/* Bottom 2-Column Charts */}
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {/* Last 7 Days Focus */}
-          <div className="rounded-2xl border border-white/10 bg-[#161925] p-5 sm:p-6">
+          <div className="rounded-2xl border border-white/10 bg-card p-5 sm:p-6">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-5">
               Last 7 Days Focus (Minutes)
             </h2>
@@ -552,13 +552,13 @@ export default function StatsDashboard({
           </div>
 
           {/* Tasks & Time by Project */}
-          <div className="rounded-2xl border border-white/10 bg-[#161925] p-5 sm:p-6">
+          <div className="rounded-2xl border border-white/10 bg-card p-5 sm:p-6">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-5">
               Tasks &amp; Time by Project
             </h2>
 
             {projectBreakdown.length === 0 ? (
-              <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-[#0d0f17]/40 text-center p-6">
+              <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-canvas/40 text-center p-6">
                 <Sparkles className="h-6 w-6 text-orange-400 mb-2" />
                 <p className="text-sm text-zinc-300">No tasks yet</p>
                 <p className="text-xs text-zinc-500 mt-1">
@@ -575,7 +575,7 @@ export default function StatsDashboard({
                   return (
                     <div
                       key={proj.name}
-                      className="rounded-xl border border-white/5 bg-[#0d0f17]/70 p-3.5"
+                      className="rounded-xl border border-white/5 bg-canvas/70 p-3.5"
                     >
                       <div className="flex items-center justify-between gap-2 mb-2">
                         <div className="flex items-center gap-2 min-w-0">

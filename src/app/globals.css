@@ -1,20 +1,155 @@
 @import "tailwindcss";
-
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@theme {
+  /* Three surface levels + border */
+  --color-canvas: #0d0f17;
+  --color-card: #161925;
+  --color-raised: #1e2233;
+  --color-line: rgb(255 255 255 / 0.1);
+
+  /* Text (muted keeps >= 4.5:1 contrast on #161925 card) */
+  --color-ink: #f4f6fb;
+  --color-ink-muted: #9aa3b5;
+
+  /* Brand & semantic accents */
+  --color-accent: #f97316;
+  --color-accent-hover: #ea580c;
+  --color-danger: #ef4444;
+  --color-success: #22c55e;
+
+  /* Shared radii & elevation */
+  --radius-card: 0.75rem;
+  --radius-control: 0.5rem;
+  --shadow-card: 0 8px 24px -12px rgb(0 0 0 / 0.55);
+
+  /* Motion utilities */
+  --animate-fade-in-up: fade-in-up 200ms ease-out both;
+  --animate-pop: pop 180ms ease-out both;
+  --animate-toast-in: toast-in 250ms ease-out both;
 }
 
-html {
-  color-scheme: dark;
-  background-color: #0d0f17;
-  color: #f1f5f9;
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Visible keyboard focus ring across every interactive control */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* Tactile button press feedback without affecting @dnd-kit transforms */
+  button:not(:disabled) {
+    transition:
+      background-color 150ms ease-out,
+      border-color 150ms ease-out,
+      color 150ms ease-out,
+      transform 150ms ease-out,
+      opacity 150ms ease-out;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.97);
+  }
 }
 
-body {
-  background-color: #0d0f17;
-  color: #f1f5f9;
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+@layer components {
+  .skeleton-surface {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-raised);
+  }
+
+  .skeleton-surface::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(255 255 255 / 0.06),
+      transparent
+    );
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+
+  .drawer-grid {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 240ms ease-out;
+  }
+
+  .drawer-grid-open {
+    grid-template-rows: 1fr;
+  }
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.9);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

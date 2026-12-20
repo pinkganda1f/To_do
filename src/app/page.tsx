@@ -1,3 +1,4 @@
+import { TaskBoardSkeleton } from "@/components/ui/Skeleton";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { getTasks } from "@/actions/tasks";
@@ -16,13 +17,7 @@ async function TasksLoader() {
 export default function HomePage() {
   return (
     <main className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
-      <Suspense
-        fallback={
-          <div className="p-10 text-center text-sm text-zinc-500">
-            Loading tasks...
-          </div>
-        }
-      >
+      <Suspense fallback={<TaskBoardSkeleton />}>
         <TasksLoader />
       </Suspense>
     </main>
