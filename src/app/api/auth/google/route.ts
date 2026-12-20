@@ -1,11 +1,11 @@
 import crypto from "crypto";
-import { NextRequest, NextResponse } from "next/server";
-
-export const OAUTH_STATE_COOKIE = "google_oauth_state";
+import { NextRequest, NextResponse, connection } from "next/server";
+import { OAUTH_STATE_COOKIE, getAppUrl } from "@/lib/google-link";
 
 export async function GET(request: NextRequest) {
+  await connection();
   const clientId = process.env.GOOGLE_CLIENT_ID;
-  const appUrl = process.env.APP_URL || request.nextUrl.origin;
+  const appUrl = getAppUrl(request);
 
   if (!clientId) {
     return NextResponse.redirect(
@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   }
 
   const state = crypto.randomBytes(24).toString("base64url");
-  const redirectUri = `${appUrl.replace(/\/$/, "")}/api/auth/google/callback`;
+  const redirectUri = `${appUrl}/api/auth/google/callback`;
 
   const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   authUrl.searchParams.set("client_id", clientId);

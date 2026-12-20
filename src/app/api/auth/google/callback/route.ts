@@ -1,9 +1,12 @@
 import crypto from "crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { setSessionCookie } from "@/lib/auth";
-import { setGoogleLinkCookie } from "@/lib/google-link";
-import { OAUTH_STATE_COOKIE } from "../route";
+import {
+  OAUTH_STATE_COOKIE,
+  getAppUrl,
+  setGoogleLinkCookie,
+} from "@/lib/google-link";
 
 function safeEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
@@ -13,10 +16,8 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 export async function GET(request: NextRequest) {
-  const appUrl = (process.env.APP_URL || request.nextUrl.origin).replace(
-    /\/$/,
-    ""
-  );
+  await connection();
+  const appUrl = getAppUrl(request);
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
 

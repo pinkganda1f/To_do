@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 
 export const LINK_COOKIE_NAME = "google_pending_link";
+export const OAUTH_STATE_COOKIE = "google_oauth_state";
 const TEN_MINUTES_MS = 1000 * 60 * 10;
 
 function getSecret() {
@@ -13,6 +14,15 @@ function getSecret() {
     return "dev-only-secret-change-in-prod";
   }
   return secret;
+}
+
+export function getAppUrl(req: Request): string {
+  const configured = process.env.APP_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("APP_URL environment variable must be set in production.");
+  }
+  return new URL(req.url).origin;
 }
 
 export interface PendingGoogleLink {
@@ -50,9 +60,14 @@ export function verifyGoogleLinkToken(token: string): PendingGoogleLink | null {
     const data = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf8")
     ) as Partial<PendingGoogleLink>;
-    if (!data.googleId || !data.email || !data.exp || data.exp < Date.now()) {
+    if (
+      typeof data.googleId !== "string" ||
+      typeof data.email !== "string" ||
+      typeof data.exp !== "number"
+    ) {
       return null;
     }
+    if (Date.now() > data.exp) return null;
     return { googleId: data.googleId, email: data.email, exp: data.exp };
   } catch {
     return null;
@@ -60,8 +75,9 @@ export function verifyGoogleLinkToken(token: string): PendingGoogleLink | null {
 }
 
 export async function setGoogleLinkCookie(googleId: string, email: string) {
+  const token = signGoogleLinkToken(googleId, email);
   const store = await cookies();
-  store.set(LINK_COOKIE_NAME, signGoogleLinkToken(googleId, email), {
+  store.set(LINK_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
