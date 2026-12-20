@@ -9,35 +9,49 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: ci
-          POSTGRES_PASSWORD: ci
-          POSTGRES_DB: focustodo_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/focustodo_test
-      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/focustodo_test
-      AUTH_SECRET: ci-only-secret-not-used-in-production
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
+          cache: npm
       - run: npm ci
       - run: npx prisma generate
-      - run: npx prisma migrate deploy
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm test
-      - run: npm run test:isolation
       - run: npm run build
+        env:
+          DATABASE_URL: "postgresql://user:pass@localhost:5432/db"
+          AUTH_SECRET: "ci-placeholder-secret-at-least-32-chars"
+
+  isolation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: todo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d todo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/todo_test
+      TEST_DATABASE_URL: postgresql://test:test@localhost:5432/todo_test
+      AUTH_SECRET: ci-placeholder-secret-at-least-32-chars
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy --config prisma7.config.ts
+      - run: npm run test:isolation
