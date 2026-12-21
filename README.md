@@ -113,3 +113,19 @@ git commit -m "Fix .gitignore newline and update README setup/deploy steps"
 git push origin main
 
 ```
+## Google OAuth (Optional locally, required for Google sign-in)
+
+Add these variables to `.env` locally and to Vercel (**Settings -> Environment Variables**):
+
+```env
+GOOGLE_CLIENT_ID="your-client-id.apps.googleusercontent.com"
+GOOGLE_CLIENT_SECRET="your-client-secret"
+APP_URL="http://localhost:3000"
+```
+
+In Google Cloud Console, publish the OAuth consent screen and register the exact authorized redirect URI:
+
+- Local: `http://localhost:3000/api/auth/google/callback`
+- Production: `https://<your-vercel-domain>/api/auth/google/callback`
+
+`APP_URL` is required in production.
