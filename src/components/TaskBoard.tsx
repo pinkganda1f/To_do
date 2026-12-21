@@ -836,12 +836,16 @@ export default function TaskBoard({
     }
   }, [locationSearch, shareDismissed]);
 
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
+
   const baseTasks: TaskItem[] = useMemo(() => {
     if (isGuest) {
       return isClient ? guestStore.tasks : [];
     }
-    return initialTasks;
-  }, [isGuest, isClient, guestStore.tasks, initialTasks]);
+    if (pendingDeleteIds.length === 0) return initialTasks;
+    const hidden = new Set(pendingDeleteIds);
+    return initialTasks.filter((t) => !hidden.has(t.id));
+  }, [isGuest, isClient, guestStore.tasks, initialTasks, pendingDeleteIds]);
 
   const [optimisticTasks, addOptimisticAction] = useOptimistic(
     baseTasks,
@@ -1188,15 +1192,24 @@ export default function TaskBoard({
       return;
     }
 
-    startTransition(() => {
-      addOptimisticAction({ type: "delete", id: task.id });
-    });
-    scheduleUndoableAction(`Deleted "${task.title}"`, () => {
-      startTransition(async () => {
-        const res = await deleteTask(task.id);
-        if (res && "error" in res && res.error) showError(res.error);
-      });
-    });
+    setPendingDeleteIds((prev) =>
+      prev.includes(task.id) ? prev : [...prev, task.id]
+    );
+    scheduleUndoableAction(
+      `Deleted "${task.title}"`,
+      () => {
+        startTransition(async () => {
+          const res = await deleteTask(task.id);
+          if (res && "error" in res && res.error) {
+            setPendingDeleteIds((prev) => prev.filter((id) => id !== task.id));
+            showError(res.error);
+          }
+        });
+      },
+      () => {
+        setPendingDeleteIds((prev) => prev.filter((id) => id !== task.id));
+      }
+    );
   };
 
   const handleClearCompleted = () => {
